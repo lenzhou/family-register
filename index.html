@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Register 家谱</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="家谱">
+<script src="shim.js"></script>
+<style>
+/* VOICE: tender and quiet — a working tool used beside elders at a kitchen table, then an heirloom for the kids
+   IDEA: a family register (家谱 jiāpǔ): names inked on white paper, each relationship stamped with a cinnabar seal
+   PICTURE: the living tree itself, centred on whoever you are talking with
+   COLOUR and TYPE: white paper, ink black, one cinnabar red for seals and kinship terms; Noto Serif SC names, Noto Sans SC everything else
+   LAYOUT: slim top bar with seal and tabs; tree fills the screen; the profile slides in beside it on an iPad */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131312);--paper:light-dark(#f5f4f1,#1c1b1a);--card:light-dark(#ffffff,#1f1e1d);--ink:light-dark(#1c1b19,#eeebe6);--mute:light-dark(#6b665e,#a49e95);--line:light-dark(#e2ded7,#353330);--red:light-dark(#b0232b,#e9666c);--redbg:light-dark(#fbeeed,#3a2021);--serif:"Noto Serif","Noto Serif SC","Songti SC",serif;--sans:"Noto Sans",-apple-system,"Noto Sans SC","PingFang SC",system-ui,sans-serif;--sheet:min(540px,100vw)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(3vw,14px);background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.seal{display:grid;place-items:center;width:44px;height:44px;border-radius:6px;background:var(--red);color:#fff;font:700 26px/1 var(--serif);box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 4.5px #fff6}
+.brand b{display:block;font:700 19px/1.2 var(--serif)}
+.brand small{color:var(--mute);font-size:13px}
+.tabs{display:flex;gap:4px;background:var(--paper);padding:4px;border-radius:12px;overflow-x:auto}
+.tabs a{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:9px;color:var(--mute);text-decoration:none;font-weight:500}
+.tabs a span{font-family:var(--serif);font-size:14px}
+.tabs a[aria-current]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.persp{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:14px;color:var(--mute)}
+.persp select{min-height:44px;max-width:200px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.status{font-size:13px;color:var(--mute)}
+.status.bad{color:var(--red)}
+main{transition:margin .25s}
+@media(min-width:1100px){body.sheet-open main{margin-right:var(--sheet)}}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.note{margin:0;padding:10px max(3vw,14px);background:var(--redbg);color:var(--ink);font-size:14px}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:11px;border:1px solid var(--line);background:var(--card);font-weight:500;text-decoration:none;white-space:nowrap}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn svg{width:18px;height:18px}
+/* cards */
+.card{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:1px;width:146px;min-height:160px;padding:12px 8px 11px;background:var(--card);border:1px solid var(--line);border-radius:16px;text-align:center;box-shadow:0 1px 0 var(--line),0 6px 16px -12px #0004;transition:transform .15s}
+.card:hover{transform:translateY(-2px)}
+.card.focus{border-color:var(--red);box-shadow:0 0 0 2px var(--red),0 10px 24px -14px #0006}
+.card.unk{border-style:dashed;background:var(--paper);box-shadow:none}
+.av{display:grid;place-items:center;width:60px;height:60px;margin-bottom:6px;border-radius:50%;overflow:hidden;background:var(--paper);color:var(--mute);font:700 26px var(--serif)}
+.card.unk .av{background:var(--bg)}
+.av img{width:100%;height:100%;object-fit:cover}
+.nz{font:600 19px/1.25 var(--serif);overflow-wrap:anywhere}
+.ne{font-size:13px;color:var(--mute);line-height:1.3;overflow-wrap:anywhere}
+.kin{margin-top:7px;padding:1px 11px;border-radius:99px;background:var(--redbg);color:var(--red);font:600 15px/1.6 var(--serif)}
+.kin i{font:400 12px var(--sans);font-style:normal;opacity:.85;margin-left:3px}
+.kin.me{font:500 12px/1.9 var(--sans)}
+.yr{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* tree */
+.treebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px max(3vw,14px);border-bottom:1px solid var(--line)}
+.treebar p{margin:0 8px 0 0;font-size:14px;color:var(--mute)}
+.treebar p b{color:var(--ink);font-family:var(--serif)}
+.scrollx{overflow:auto;-webkit-overflow-scrolling:touch}
+.tree{position:relative;width:max-content;padding:28px 28px 80px;display:flex;flex-direction:column;align-items:center;gap:46px;transform-origin:0 0}
+#tsize{position:relative;margin:0 auto}
+.tzoom{position:fixed;right:16px;bottom:16px;z-index:15;display:flex;gap:6px}
+.tzoom .btn{min-width:48px;padding:0 12px;font-size:20px;box-shadow:0 4px 14px -6px #0005}
+.tzoom .pct{font-size:14px;font-variant-numeric:tabular-nums}
+@media(min-width:1100px){body.sheet-open .tzoom{right:calc(var(--sheet) + 16px)}}
+.row{position:relative;display:flex;gap:46px;justify-content:center}
+.row .lab{position:absolute;left:16px;font:600 13px var(--serif);color:var(--mute);transform:translateY(-24px)}
+.grp{display:flex;gap:16px}
+svg.ln{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+svg.ln path{fill:none;stroke:var(--mute);stroke-width:1.5;opacity:.6;stroke-linecap:square}
+svg.ln path.hl{stroke:var(--red);stroke-width:3.5;opacity:1;stroke-linecap:round;stroke-linejoin:round}
+.hashl svg.ln path:not(.hl){opacity:.22}
+#tree .card{transition:opacity .2s,transform .15s}
+#tree.hashl .card:not(.inl){opacity:.38}
+#tree .card.sel{border-color:var(--red);box-shadow:0 0 0 3px var(--red),0 10px 24px -14px #0006}
+#tree.hashl .card.inl:not(.sel){border-color:color-mix(in srgb,var(--red) 55%,var(--line))}
+#acanvas .slot .card{transition:opacity .2s,transform .15s}
+#acanvas.hashl .slot .card:not(.inl){opacity:.38}
+#acanvas .card.sel{border-color:var(--red);box-shadow:0 0 0 3px var(--red),0 10px 24px -14px #0006}
+#acanvas.hashl .card.inl:not(.sel){border-color:color-mix(in srgb,var(--red) 55%,var(--line))}
+/* everyone */
+.allwrap{position:relative;height:calc(100vh - 130px);min-height:420px}
+.allwrap .scrollx{position:absolute;inset:0}
+.zoom{position:absolute;right:16px;bottom:16px;z-index:6;display:flex;gap:6px}
+.zoom .btn{width:48px;padding:0;font-size:20px;box-shadow:0 4px 14px -6px #0005}
+.canvas{position:relative;transform-origin:0 0}
+.slot{position:absolute}
+.slot .card{width:146px;height:252px;min-height:0;overflow:hidden}
+#asize{margin:0 auto}
+.av{flex:none}
+.kin{max-width:100%;border-radius:12px;line-height:1.35;padding:3px 10px}
+.kin i{display:inline-block;white-space:nowrap}
+.nz{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ne{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ken{font-size:12px;line-height:1.3;color:var(--mute);margin-top:3px;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row,.grp{align-items:stretch}
+.genlab{position:absolute;font:600 13px var(--serif);color:var(--mute);white-space:nowrap}
+/* people */
+.ptools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.ptools input[type=search]{flex:1 1 260px;min-height:46px;padding:8px 14px;border:1px solid var(--line);border-radius:11px;background:var(--card);font-size:16px}
+.ptools select{min-height:46px;padding:6px 10px;border:1px solid var(--line);border-radius:11px;background:var(--card);font-size:16px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;justify-items:center}
+.pgrid .card{width:100%}
+.ph2{font:700 clamp(28px,4vw,40px)/1.1 var(--serif);margin:0 0 6px;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 22px;max-width:62ch}
+/* empty */
+.empty{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,60px);align-items:center;max-width:1180px;margin:0 auto}
+.empty h1{font:700 clamp(32px,4.4vw,50px)/1.08 var(--serif);margin:0 0 12px;text-wrap:balance}
+.empty h1 span{display:block;color:var(--red);font-size:.62em;margin-top:8px}
+.empty svg{width:100%;height:auto;max-height:440px}
+@media(max-width:820px){.empty{grid-template-columns:1fr}.empty svg{max-height:240px}}
+/* forms */
+.form{display:grid;gap:14px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 14px}
+.fld{display:grid;gap:5px}
+.fld>span{font-size:14px;color:var(--mute)}
+.fld>span b{font:600 14px var(--serif);color:var(--ink);margin-left:4px}
+.fld input,.fld select,.fld textarea{width:100%;min-height:46px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+.fld textarea{min-height:110px;resize:vertical;line-height:1.5}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg label{flex:1;display:flex}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{flex:1;display:grid;place-items:center;min-height:44px;padding:4px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);white-space:nowrap}
+.seg input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.seg input:focus-visible+span{outline:2px solid var(--red);outline-offset:2px}
+.hint{font-size:13px;color:var(--mute);margin:0}
+/* sheet */
+#scrim{position:fixed;inset:0;z-index:29;background:#0005}
+@media(min-width:1100px){#scrim{display:none}}
+@media(max-width:1099px){#sheet{top:0}}
+a{color:var(--red)}
+#sheet{position:fixed;top:var(--top,0px);right:0;bottom:0;z-index:30;width:var(--sheet);display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line);box-shadow:-20px 0 40px -30px #0007;animation:slide .22s ease-out}
+@keyframes slide{from{transform:translateX(40px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){#sheet{animation:none}.card{transition:none}}
+.shead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.shead .sp{flex:1}
+.sbody{flex:1;overflow-y:auto;padding:0 22px 60px;-webkit-overflow-scrolling:touch}
+.icon{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent}
+.icon svg{width:22px;height:22px}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:18px -22px 0;padding:0 22px}
+.gal>*{flex:none;width:100%;scroll-snap-align:center;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--paper)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.mono{display:grid;place-items:center;height:100%;font:700 96px var(--serif);color:var(--line)}
+.pname{margin:18px 0 0;font:700 40px/1.1 var(--serif);overflow-wrap:anywhere}
+.ppy{margin:2px 0 0;color:var(--mute);font-size:17px}
+.kinbox{display:flex;gap:14px;align-items:center;margin:16px 0 4px;padding:12px 14px;border-radius:14px;background:var(--redbg)}
+.kinbox .big{font:700 34px/1 var(--serif);color:var(--red);white-space:nowrap}
+.kinbox p{margin:0;font-size:14px}
+.kinbox small{display:block;color:var(--mute)}
+.kinbox.unsure{flex-direction:column;align-items:flex-start;gap:10px}
+.kinbox .big .or{font:400 14px var(--sans);color:var(--mute);margin:0 10px;vertical-align:middle}
+.kinbox .tip{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--red) 25%,transparent);color:var(--ink)}
+.sec{margin-top:26px}
+.sec>h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font:700 18px var(--serif)}
+.sec>h3 span{font:400 13px var(--sans);color:var(--mute)}
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0}
+dl.facts dt{color:var(--mute);font-size:14px;white-space:nowrap}
+dl.facts dd{margin:0;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 4px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.chip .av{width:34px;height:34px;margin:0;font-size:14px}
+.chip em{font-style:normal;color:var(--red);font:600 13px var(--serif)}
+.chip .x{width:30px;height:30px;border:0;border-radius:50%;background:var(--paper);display:grid;place-items:center;margin-right:-6px}
+.famrow{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.famrow>b{font-size:14px;font-weight:500;color:var(--mute);padding-top:10px}
+.bio{white-space:pre-wrap;margin:0}
+.story{padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:12px}
+.story h4{margin:0 0 4px;font:700 18px var(--serif)}
+.story h4 small{font:400 13px var(--sans);color:var(--mute);margin-left:6px}
+.story p{white-space:pre-wrap;margin:6px 0 0}
+.story .tr{padding-left:12px;border-left:3px solid var(--red);color:var(--mute)}
+.media{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
+.media>div{position:relative}
+.media img,.media video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--paper);display:block}
+.media audio{width:100%}
+.media .ov{position:absolute;top:4px;right:4px;display:flex;gap:4px}
+.media .ov button{width:34px;height:34px;border:0;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;font-size:15px}
+.media .ov button.on{background:var(--red)}
+.fieldwrap{position:relative}
+.drop{transition:background .15s}
+.drop.over{outline:2px dashed var(--red);outline-offset:6px;border-radius:12px;background:var(--redbg)}
+.mic{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
+.mic.on{background:var(--red);border-color:var(--red);color:#fff}
+.mic svg{width:20px;height:20px}
+.place{display:grid;gap:6px}
+.place .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.place .ok{font-size:13px;color:var(--mute)}
+.danger{margin-top:36px;padding-top:18px;border-top:1px solid var(--line)}
+.danger .btn{color:var(--red)}
+.savebar{position:sticky;bottom:0;display:flex;gap:10px;justify-content:space-between;align-items:center;margin:28px -22px 0;padding:12px 22px;background:var(--bg);border-top:1px solid var(--line)}
+/* modal */
+#modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:#0006}
+.dlg{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px;border-radius:18px;background:var(--bg);box-shadow:0 30px 60px -20px #0008}
+.dlg h2{margin:0 0 4px;font:700 24px/1.2 var(--serif)}
+.dlg .row2{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.tabs2{display:flex;gap:6px;margin:14px 0}
+#toast{position:fixed;left:50%;bottom:22px;z-index:60;transform:translateX(-50%);max-width:min(560px,92vw);padding:11px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+/* map */
+.mapv{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:calc(100vh - 66px)}
+.mapmain{position:relative;display:flex;flex-direction:column;min-height:0}
+.mapbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.legend{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#chart{flex:1;min-height:360px}
+.pickban{padding:12px 16px;background:var(--red);color:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pickban .btn{color:var(--ink)}
+.places{overflow-y:auto;border-left:1px solid var(--line);padding:16px}
+.places h3{margin:0 0 10px;font:700 18px var(--serif)}
+.pl{padding:12px 0;border-top:1px solid var(--line)}
+.pl b{display:block;font-family:var(--serif)}
+.pl small{color:var(--mute);display:block;margin:2px 0 6px}
+@media(max-width:860px){.mapv{grid-template-columns:1fr;height:auto}#chart{height:62vh;flex:none}.places{border-left:0}}
+/* book */
+.booktools{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:26px}
+.booktools .fld{flex:1 1 240px}
+.check{display:flex;align-items:center;gap:8px;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--red)}
+@media(max-width:600px){.top{gap:8px}.persp{margin-left:0;width:100%}.persp select{flex:1;max-width:none}.famrow{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="seal" aria-hidden="true">家</span><div><b id="fam">Family Register</b><small>家谱 jiāpǔ · <span id="status" class="status" aria-live="polite">Loading…</span></small></div></div>
+  <nav class="tabs" aria-label="Views">
+    <a href="#tree" data-v="tree">Tree <span>族谱</span></a>
+    <a href="#everyone" data-v="everyone">Everyone <span>全家</span></a>
+    <a href="#people" data-v="people">People <span>人物</span></a>
+    <a href="#map" data-v="map">Map <span>地图</span></a>
+    <a href="#book" data-v="book">Book <span>家书</span></a>
+  </nav>
+  <label class="persp">称呼 as said by <select id="ego" aria-label="Kinship terms from the viewpoint of"></select></label>
+</header>
+<p class="note" id="note" hidden></p>
+<main id="main"><section class="band"><p class="lead">Opening your family register…</p></section></main>
+<div id="scrim" hidden></div>
+<aside id="sheet" hidden aria-label="Person profile"></aside>
+<div id="modal" hidden></div>
+<div id="toast" role="status"></div>
+<input type="file" id="fileIn" hidden multiple>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P={}, ST={}; let META={};
+const S={view:'tree',focus:null,sheet:null,edit:false,pick:null,zoom:1,tzoom:1,q:'',sort:'gen',mapName:'china',canWrite:true,contact:true,stories:true,addTab:'new'};
+let db=null, assets=null, dict=null, sample=null, dl=null, chart=null, dictTarget=null;
+const pend=new Set(), gone=new Set(), timers={}, busy={}, again={};
+const IC={
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+};
+
+/* ---------- helpers ---------- */
+const blob=id=>'_blob/'+encodeURIComponent(id);
+const newId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function nm(p){ if(!p) return {a:'Unknown',b:'未知'}; const a=p.zh||p.en||p.nick||(p.unknown?'Unknown':'Unnamed'); const b=p.zh?(p.en||p.py||''):(p.unknown&&!p.en?'未知 · tap to fill in':(p.nick&&p.en?p.nick:'')); return {a,b}; }
+const initial=p=>{const s=(p.zh||p.en||p.nick||'?').trim()||'?'; return p.zh? s.charAt(0) : s.charAt(0).toUpperCase();};
+const yr=t=>{const m=String(t||'').match(/(\d{4})/); return m?m[1]:'';};
+function years(p){ const b=yr(p.born), d=yr(p.died); if(d) return `${b||'?'}–${d}`; return b?`b. ${b}`:''; }
+function ageKey(p){ const m=String(p?.born||'').match(/(\d{4})(?:\D+(\d{1,2}))?(?:\D+(\d{1,2}))?/); return m?(+m[1])*10000+(+(m[2]||0))*100+(+(m[3]||0)):null; }
+const gRank=p=>p.gender==='m'?0:p.gender==='f'?1:2;
+const parentsOf=id=>(P[id]?.parents||[]).filter(x=>P[x]).sort((a,b)=>gRank(P[a])-gRank(P[b]));
+const spousesOf=id=>(P[id]?.spouses||[]).filter(x=>P[x]);
+let KIDS={}, SIB={};
+function byAge(a,b){ const pa=P[a],pb=P[b]; if(pa.order&&pb.order&&pa.order!==pb.order) return pa.order-pb.order; const ka=ageKey(pa),kb=ageKey(pb); if(ka&&kb&&ka!==kb) return ka-kb; return (pa.createdAt||0)-(pb.createdAt||0); }
+function older(a,b){ const pa=P[a],pb=P[b]; if(!pa||!pb) return '?'; const sh=(pa.parents||[]).some(x=>(pb.parents||[]).includes(x)); if(sh&&pa.order&&pb.order&&pa.order!==pb.order) return pa.order<pb.order?'e':'y'; const ka=ageKey(pa),kb=ageKey(pb); if(!ka||!kb||ka===kb) return '?'; const sameYear=Math.floor(ka/10000)===Math.floor(kb/10000); if(sameYear&&(!(ka%10000)||!(kb%10000))) return '?'; return ka<kb?'e':'y'; }
+function index(){ for(const id in P) for(const s of (P[id].spouses||[])) if(P[s]&&!(P[s].spouses||[]).includes(id)) P[s].spouses=[...(P[s].spouses||[]),id]; KIDS={}; for(const id in P) KIDS[id]=[]; for(const id in P) for(const pa of (P[id].parents||[])) if(KIDS[pa]&&!KIDS[pa].includes(id)) KIDS[pa].push(id); for(const k in KIDS) KIDS[k].sort(byAge); SIB={}; for(const id in P){ const s=new Set(); for(const pa of (P[id].parents||[])) (KIDS[pa]||[]).forEach(c=>{ if(c!==id) s.add(c); }); SIB[id]=[...s].sort(byAge); } }
+const egoId=()=>P[META.ego]?META.ego:P[META.me]?META.me:Object.keys(P).sort((a,b)=>(P[a].createdAt||0)-(P[b].createdAt||0))[0];
+const storiesOf=pid=>Object.values(ST).filter(s=>s.pid===pid).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+const okPt=v=>v&&typeof v.lat==='number'&&typeof v.lng==='number';
+let toastT; function toast(m,ms=2800){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); if(ms) toastT=setTimeout(()=>t.classList.remove('on'),ms); }
+function status(m,bad){ const s=$('#status'); s.textContent=m; s.classList.toggle('bad',!!bad); }
+const loaded={}; function loadScript(src){ return loaded[src]||(loaded[src]=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>{delete loaded[src];rej(new Error('load'))}; document.head.appendChild(s); })); }
+function col(v){ const s=document.createElement('span'); s.style.color=`var(${v})`; document.body.appendChild(s); const c=getComputedStyle(s).color; s.remove(); return c; }
+function autoPy(zh){ const pp=window.pinyinPro; if(!pp||!zh) return ''; try{ const a=pp.pinyin(zh.replace(/\s/g,''),{mode:'surname',type:'array'}); if(!a.length) return ''; const cap=s=>s.charAt(0).toUpperCase()+s.slice(1); return a.length===1?cap(a[0]):cap(a[0])+' '+cap(a.slice(1).join('')); }catch{ return ''; } }
+
+/* ---------- kinship ---------- */
+const ey=(zE,pE,eE,zY,pY,eY,en,by)=>({e:[zE,pE,eE],y:[zY,pY,eY],en,by});
+const T={
+ f:['爸爸','bàba','Father'], m:['妈妈','māma','Mother'], s:['儿子','érzi','Son'], d:['女儿','nǚ’ér','Daughter'], h:['老公','lǎogōng','Husband'], w:['老婆','lǎopó','Wife'],
+ B:ey('哥哥','gēge','Older brother','弟弟','dìdi','Younger brother','Brother'),
+ Z:ey('姐姐','jiějie','Older sister','妹妹','mèimei','Younger sister','Sister'),
+ 'f.f':['爷爷','yéye','Grandfather (father’s side)'], 'f.m':['奶奶','nǎinai','Grandmother (father’s side)'],
+ 'm.f':['外公','wàigōng','Grandfather (mother’s side)'], 'm.m':['外婆','wàipó','Grandmother (mother’s side)'],
+ 'f.f.f':['太爷爷','tài yéye','Great-grandfather'], 'f.f.m':['太奶奶','tài nǎinai','Great-grandmother'],
+ 'f.B':ey('伯伯','bóbo','Uncle (father’s older brother)','叔叔','shūshu','Uncle (father’s younger brother)','Uncle (father’s brother)'),
+ 'f.B.w':ey('伯母','bómǔ','Aunt (wife of father’s older brother)','婶婶','shěnshen','Aunt (wife of father’s younger brother)','Aunt (father’s brother’s wife)'),
+ 'f.Z':['姑姑','gūgu','Aunt (father’s sister)'], 'f.Z.h':['姑父','gūfu','Uncle (father’s sister’s husband)'],
+ 'm.B':['舅舅','jiùjiu','Uncle (mother’s brother)'], 'm.B.w':['舅妈','jiùmā','Aunt (mother’s brother’s wife)'],
+ 'm.Z':['阿姨','āyí','Aunt (mother’s sister)'], 'm.Z.h':['姨父','yífu','Uncle (mother’s sister’s husband)'],
+ 'B.s':['侄子','zhízi','Nephew (brother’s son)'], 'B.d':['侄女','zhínǚ','Niece (brother’s daughter)'], 'Z.s':['外甥','wàisheng','Nephew (sister’s son)'], 'Z.d':['外甥女','wàishengnǚ','Niece (sister’s daughter)'],
+ 'B.w':ey('嫂子','sǎozi','Sister-in-law (older brother’s wife)','弟媳','dìxí','Sister-in-law (younger brother’s wife)','Sister-in-law'),
+ 'Z.h':ey('姐夫','jiěfu','Brother-in-law (older sister’s husband)','妹夫','mèifu','Brother-in-law (younger sister’s husband)','Brother-in-law'),
+ 's.w':['儿媳','érxí','Daughter-in-law'], 'd.h':['女婿','nǚxu','Son-in-law'],
+ 's.s':['孙子','sūnzi','Grandson'], 's.d':['孙女','sūnnǚ','Granddaughter'], 'd.s':['外孙','wàisūn','Grandson (daughter’s son)'], 'd.d':['外孙女','wàisūnnǚ','Granddaughter (daughter’s daughter)'],
+ 's.s.s':['曾孙','zēngsūn','Great-grandson'], 's.s.d':['曾孙女','zēngsūnnǚ','Great-granddaughter'],
+ 'h.f':['公公','gōnggong','Father-in-law'], 'h.m':['婆婆','pópo','Mother-in-law'], 'w.f':['岳父','yuèfù','Father-in-law'], 'w.m':['岳母','yuèmǔ','Mother-in-law'],
+ 'w.B':ey('大舅子','dà jiùzi','Brother-in-law (wife’s older brother)','小舅子','xiǎo jiùzi','Brother-in-law (wife’s younger brother)','Brother-in-law'),
+ 'w.Z':ey('大姨子','dà yízi','Sister-in-law (wife’s older sister)','小姨子','xiǎo yízi','Sister-in-law (wife’s younger sister)','Sister-in-law'),
+ 'h.B':ey('大伯子','dà bǎizi','Brother-in-law (husband’s older brother)','小叔子','xiǎo shūzi','Brother-in-law (husband’s younger brother)','Brother-in-law'),
+ 'h.Z':ey('大姑子','dà gūzi','Sister-in-law (husband’s older sister)','小姑子','xiǎo gūzi','Sister-in-law (husband’s younger sister)','Sister-in-law')
+};
+for(const a of ['f.m.f','m.f.f','m.m.f']) T[a]=['太外公','tài wàigōng','Great-grandfather'];
+for(const a of ['f.m.m','m.f.m','m.m.m']) T[a]=['太外婆','tài wàipó','Great-grandmother'];
+for(const [k,c,py] of [['f.B','堂','táng'],['f.Z','表','biǎo'],['m.B','表','biǎo'],['m.Z','表','biǎo']]){
+  const side=k[0]==='f'?'father’s side':'mother’s side';
+  T[k+'.s']=ey(c+'哥',py+' gē',`Older cousin (${side})`,c+'弟',py+' dì',`Younger cousin (${side})`,`Cousin (${side})`,'ego');
+  T[k+'.d']=ey(c+'姐',py+' jiě',`Older cousin (${side})`,c+'妹',py+' mèi',`Younger cousin (${side})`,`Cousin (${side})`,'ego');
+}
+for(const g of ['f','m']){
+  T[g+'.f.B']=ey('伯公','bógōng','Great-uncle (grandfather’s older brother)','叔公','shūgōng','Great-uncle (grandfather’s younger brother)','Great-uncle (grandfather’s brother)');
+  T[g+'.f.B.w']=ey('伯婆','bópó','Great-aunt','叔婆','shūpó','Great-aunt','Great-aunt');
+  T[g+'.f.Z']=['姑婆','gūpó','Great-aunt (grandfather’s sister)']; T[g+'.f.Z.h']=['姑公','gūgōng','Great-uncle'];
+  T[g+'.m.B']=['舅公','jiùgōng','Great-uncle (grandmother’s brother)']; T[g+'.m.B.w']=['舅婆','jiùpó','Great-aunt'];
+  T[g+'.m.Z']=['姨婆','yípó','Great-aunt (grandmother’s sister)']; T[g+'.m.Z.h']=['姨公','yígōng','Great-uncle'];
+}
+const EN={f:'father',m:'mother',p:'parent',s:'son',d:'daughter',c:'child',h:'husband',w:'wife',sp:'spouse',B:'brother',Z:'sister',S:'sibling'};
+const tokG=(p,m,f,n)=>p.gender==='m'?m:p.gender==='f'?f:n;
+function edges(x){ const o=[]; for(const p of parentsOf(x)) o.push([p,tokG(P[p],'f','m','p')]); for(const s of SIB[x]||[]) o.push([s,tokG(P[s],'B','Z','S')+':'+older(s,x)]); for(const s of spousesOf(x)) o.push([s,tokG(P[s],'h','w','sp')]); for(const c of KIDS[x]||[]) o.push([c,tokG(P[c],'s','d','c')]); return o; }
+function chain(t){ return t.map(x=>{const [k,a]=x.split(':'); return (a==='e'?'older ':a==='y'?'younger ':'')+EN[k];}).join('’s ').replace(/^./,c=>c.toUpperCase()); }
+function term(toks,id,ego){
+  if(!toks.length) return {zh:'',py:'',en:'Viewpoint person',chain:''};
+  const key=toks.map(t=>t.split(':')[0]).join('.'), e=T[key], ch=chain(toks);
+  if(!e) return {zh:'亲戚',py:'qīnqi',en:'Relative',chain:ch,generic:true};
+  if(Array.isArray(e)) return {zh:e[0],py:e[1],en:e[2],chain:ch};
+  let fl; if(e.by==='ego') fl=older(id,ego); else { const st=[...toks].reverse().find(t=>t.includes(':')); fl=st?st.split(':')[1]:'?'; }
+  if(fl==='e'||fl==='y'){ const v=e[fl]; return {zh:v[0],py:v[1],en:v[2],chain:ch}; }
+  return {zh:e.e[0]+' / '+e.y[0],py:e.e[1]+' / '+e.y[1],en:e.en,chain:ch,unsure:true,opts:[e.e,e.y]};
+}
+let KIN={}, KIN_EGO=null;
+function kinAll(){ KIN={}; const ego=egoId(); KIN_EGO=ego; if(!ego) return; const path={[ego]:[]}, q=[ego]; while(q.length){ const x=q.shift(); if(path[x].length>=6) continue; for(const [y,t] of edges(x)) if(!(y in path)){ path[y]=[...path[x],t]; q.push(y); } } for(const id in path) KIN[id]=term(path[id],id,ego); }
+function gensAll(){ const gen={}, order=[]; for(const s of [egoId(),...Object.keys(P)].filter(Boolean)){ if(s in gen) continue; gen[s]=0; const q=[s]; while(q.length){ const x=q.shift(); order.push(x); const nb=[...parentsOf(x).map(y=>[y,-1]),...(KIDS[x]||[]).map(y=>[y,1]),...spousesOf(x).map(y=>[y,0]),...(SIB[x]||[]).map(y=>[y,0])]; for(const [y,d] of nb) if(!(y in gen)){ gen[y]=gen[x]+d; q.push(y); } } } return {gen,order}; }
+const GEN={'-4':'高祖辈 · Great-great-grandparents','-3':'曾祖辈 · Great-grandparents','-2':'祖辈 · Grandparents','-1':'父辈 · Parents','0':'同辈 · Same generation','1':'子辈 · Children','2':'孙辈 · Grandchildren','3':'曾孙辈 · Great-grandchildren'};
+const genLabel=g=>GEN[g]||(g<0?`${-g} generations up`:`${g} generations down`);
+
+/* ---------- card ---------- */
+function avatar(p){ const ph=p.avatar||(p.photos||[])[0]; return `<span class="av">${ph?`<img src="${esc(blob(ph))}" alt="" loading="lazy">`:`<span>${esc(initial(p))}</span>`}</span>`; }
+function kinChip(id){ const k=KIN[id]; if(id===KIN_EGO) return '<span class="kin me">viewpoint</span>'; if(!k||!k.zh) return ''; return `<span class="kin" title="${esc(k.en)}">${esc(k.zh)}${k.unsure?'':`<i>${esc(k.py)}</i>`}</span>${k.en?`<span class="ken" title="${esc(k.en)}">${esc(k.en)}</span>`:''}`; }
+function card(id,o={}){ const p=P[id]; if(!p) return ''; const n=nm(p); const blank=p.unknown&&!p.zh&&!p.en;
+  return `<button class="card${o.focus?' focus':''}${blank?' unk':''}" data-id="${esc(id)}"${o.row!=null?` data-row="${o.row}"`:''} aria-label="${esc(n.a)}">${avatar(p)}<span class="nz">${esc(n.a)}</span>${n.b?`<span class="ne">${esc(n.b)}</span>`:''}${kinChip(id)}${years(p)?`<span class="yr">${esc(years(p))}</span>`:''}</button>`; }
+
+/* ---------- views ---------- */
+function renderMain(){
+  $$('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===S.view));
+  $('#fam').textContent=META.family||'Family Register';
+  renderEgo();
+  if(S.view!=='map'&&chart){ try{chart.dispose()}catch{} chart=null; }
+  if(!Object.keys(P).length&&S.view!=='book') return $('#main').innerHTML=emptyState();
+  ({tree:renderTree,everyone:renderAll,people:renderPeople,map:renderMap,book:renderBook}[S.view]||renderTree)();
+}
+let rmT; function softRender(){ clearTimeout(rmT); rmT=setTimeout(()=>{ index(); kinAll(); if(S.view!=='map') renderMain(); else renderMapSide(); },350); }
+function renderEgo(){ const sel=$('#ego'), e=egoId(); const {gen}=gensAll(); const ids=Object.keys(P).filter(i=>!P[i].unknown||P[i].zh||P[i].en).sort((a,b)=>(gen[a]-gen[b])||byAge(a,b)); sel.innerHTML=ids.length?ids.map(i=>{const n=nm(P[i]); return `<option value="${esc(i)}"${i===e?' selected':''}>${esc(n.a+(n.b&&P[i].zh?' · '+n.b:''))}</option>`;}).join(''):'<option>—</option>'; sel.disabled=!ids.length; }
+
+function emptyState(){
+  const art=`<svg viewBox="0 0 420 380" role="img" aria-label="An ink-drawn family tree with a red seal"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".8"><path d="M210 360V230M210 230c0-40-70-50-90-90M210 230c0-40 70-50 90-90M120 140c-10-30-50-40-60-70M120 140c10-30 40-40 40-80M300 140c-10-30-40-40-40-80M300 140c10-30 50-40 60-70"/></g><g fill="var(--bg)" stroke="currentColor" stroke-width="2.2">${[[60,70],[160,60],[260,60],[360,70],[120,140],[300,140]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="22"/>`).join('')}<circle cx="210" cy="230" r="30" stroke="var(--red)" stroke-width="3"/></g><text x="210" y="240" text-anchor="middle" font-family="var(--serif)" font-size="28" font-weight="700" fill="var(--red)">我</text><rect x="318" y="268" width="62" height="62" rx="6" fill="var(--red)"/><text x="349" y="311" text-anchor="middle" font-family="var(--serif)" font-size="36" font-weight="700" fill="#fff">家</text><path d="M120 360h180" stroke="currentColor" stroke-width="2" opacity=".35"/></svg>`;
+  if(!S.canWrite) return `<section class="band empty"><div style="color:var(--ink)">${art}</div><div><h1>The family register is empty<span>家谱还是空的</span></h1><p class="lead">Nothing has been added yet.</p></div></section>`;
+  return `<section class="band empty"><div style="color:var(--ink)">${art}</div><div><h1>Start your family register<span>开始记录家谱</span></h1><p class="lead">Begin with yourself. From there, add parents, siblings, a spouse and children one tap at a time as you meet each relative.</p>
+  <form class="form" id="startF"><div class="f2"><label class="fld"><span>Chinese name<b>中文名</b></span><input name="zh" autocomplete="off" lang="zh"></label><label class="fld"><span>English name<b>英文名</b></span><input name="en" autocomplete="off"></label></div>
+  <div class="f2"><div class="fld"><span>Gender<b>性别</b></span>${seg('g','',false)}</div><label class="fld"><span>Born<b>出生</b></span><input name="born" placeholder="1980-05-14 or 1980" inputmode="numeric"></label></div>
+  <div><button class="btn pri" type="submit">Start with me</button></div></form></div></section>`;
+}
+function seg(name,val,bind){ return `<div class="seg" role="radiogroup">${[['m','Male 男'],['f','Female 女'],['','Not set']].map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}"${val===v?' checked':''}${bind?' data-f="gender"':''}><span>${l}</span></label>`).join('')}</div>`; }
+
+function renderTree(){
+  let f=S.focus; if(!P[f]) f=S.focus=egoId();
+  const W=S.canWrite, p=P[f], n=nm(p), pars=parentsOf(f), sp=spousesOf(f), sib=SIB[f]||[], kids=KIDS[f]||[];
+  const ol=sib.filter(s=>older(s,f)==='e'), yo=sib.filter(s=>older(s,f)!=='e');
+  const auL=pars[0]?(SIB[pars[0]]||[]).filter(x=>!pars.includes(x)):[], auR=pars[1]?(SIB[pars[1]]||[]).filter(x=>!pars.includes(x)&&!auL.includes(x)):[];
+  const coL=auL.flatMap(a=>KIDS[a]||[]).filter(x=>x!==f&&!sib.includes(x)), coR=auR.flatMap(a=>KIDS[a]||[]).filter(x=>x!==f&&!sib.includes(x)&&!coL.includes(x));
+  const neL=ol.flatMap(s=>KIDS[s]||[]), neR=yo.flatMap(s=>KIDS[s]||[]).filter(x=>!neL.includes(x));
+  const side=(ids,r)=>ids.length?`<div class="grp">${ids.map(x=>card(x,{row:r})).join('')}</div>`:'';
+  const rows=[];
+  const gp=pars.map(pa=>parentsOf(pa)).filter(a=>a.length);
+  const ggp=pars.flatMap(pa=>parentsOf(pa)).map(g=>parentsOf(g)).filter(a=>a.length);
+  if(ggp.length) rows.push(`<div class="row" data-r="-1">${ggp.map(a=>`<div class="grp">${a.map(g=>card(g,{row:-1})).join('')}</div>`).join('')}</div>`);
+  if(gp.length) rows.push(`<div class="row" data-r="0">${pars.map(pa=>`<div class="grp">${parentsOf(pa).map(g=>card(g,{row:0})).join('')}</div>`).join('')}</div>`);
+  if(pars.length) rows.push(`<div class="row" data-r="1">${side(auL,1)}<div class="grp">${pars.map(x=>card(x,{row:1})).join('')}</div>${side(auR,1)}</div>`);
+  rows.push(`<div class="row" data-r="2">${side(coL,2)}<div class="grp">${ol.map(s=>card(s,{row:2})).join('')}</div><div class="grp">${sp.filter((s,i)=>i%2).reverse().map(s=>card(s,{row:2})).join('')}${card(f,{row:2,focus:true})}${sp.filter((s,i)=>!(i%2)).map(s=>card(s,{row:2})).join('')}</div><div class="grp">${yo.map(s=>card(s,{row:2})).join('')}</div>${side(coR,2)}</div>`);
+  if(kids.length||neL.length||neR.length) rows.push(`<div class="row" data-r="3">${side(neL,3)}<div class="grp">${kids.map(c=>card(c,{row:3})).join('')}</div>${side(neR,3)}</div>`);
+  const gk=kids.filter(c=>(KIDS[c]||[]).length);
+  if(gk.length) rows.push(`<div class="row" data-r="4">${gk.map(c=>`<div class="grp">${KIDS[c].map(g=>card(g,{row:4})).join('')}</div>`).join('')}</div>`);
+  const add=W?['parent:Parent 父母','sibling:Sibling 兄弟姐妹','spouse:Spouse 配偶','child:Child 子女'].map(s=>{const [k,l]=s.split(':'); const dis=k==='parent'&&pars.length>=2; return `<button class="btn sm" data-act="add" data-k="${k}" data-for="${esc(f)}"${dis?' disabled':''}>+ ${l}</button>`;}).join(''):'';
+  $('#main').innerHTML=`<div class="treebar"><p>Centred on <b>${esc(n.a)}</b>${n.b&&p.zh?' · '+esc(n.b):''} — tap someone to highlight their blood line, tap again for their profile, or use “Centre on” to move the tree to them.</p>${add}<button class="btn sm ghost" data-act="open" data-id="${esc(f)}">Open profile</button>${f!==egoId()?`<button class="btn sm ghost" data-act="home">Back to ${esc(nm(P[egoId()]).a)}</button>`:''}</div><div class="scrollx" id="tscroll"><div id="tsize"><div class="tree" id="tree"><svg class="ln" aria-hidden="true"></svg>${rows.join('')}</div></div></div><div class="tzoom"><button class="btn pri" id="tcenter" data-act="centerHL" style="font-size:15px" hidden></button><button class="btn" data-act="tzoom" data-z="-1" aria-label="Zoom out">−</button><button class="btn pct" data-act="tzoom" data-z="100" aria-label="Reset zoom to 100%" id="tpct"></button><button class="btn pct" data-act="tzoom" data-z="0" aria-label="Fit the tree on screen">Fit</button><button class="btn" data-act="tzoom" data-z="1" aria-label="Zoom in">+</button></div>`;
+  const tr=$('#tree'); tr.style.transform=`scale(${S.tzoom})`; alignRows(tr,f); sizeTree(); drawTreeLines(tr); new ResizeObserver(()=>{ sizeTree(); drawTreeLines(tr); }).observe(tr);
+  const fc=$('.card.focus',tr), sc=$('#tscroll'); if(fc&&sc){ const a=fc.getBoundingClientRect(), b=sc.getBoundingClientRect(); sc.scrollLeft+=a.left+a.width/2-b.left-sc.clientWidth/2; }
+  bindTreeZoom();
+}
+function sizeTree(){ const t=$('#tree'), s=$('#tsize'), z=S.tzoom; if(!t||!s) return; s.style.width=Math.ceil(t.offsetWidth*z)+'px'; s.style.height=Math.ceil(t.offsetHeight*z)+'px'; const p=$('#tpct'); if(p) p.textContent=Math.round(z*100)+'%'; }
+function setTZoom(z){ const t=$('#tree'), sc=$('#tscroll'); if(!t||!sc) return; z=Math.max(.3,Math.min(1.6,z)); if(Math.abs(z-S.tzoom)<.001) return; const old=S.tzoom, cx=(sc.scrollLeft+sc.clientWidth/2)/old, cy=(scrollY+innerHeight/2-sc.getBoundingClientRect().top-scrollY)/old; S.tzoom=z; t.style.transform=`scale(${z})`; sizeTree(); sc.scrollLeft=cx*z-sc.clientWidth/2; const top=sc.getBoundingClientRect().top+scrollY; scrollTo(scrollX,Math.max(0,top+cy*z-innerHeight/2)); }
+function fitTree(){ const t=$('#tree'), sc=$('#tscroll'); if(!t||!sc) return; const avail=innerHeight-sc.getBoundingClientRect().top-24; setTZoom(Math.min(1,sc.clientWidth/t.offsetWidth,Math.max(200,avail)/t.offsetHeight)); }
+function bindTreeZoom(){ bindPinch($('#tscroll'),()=>S.tzoom,setTZoom); }
+function bindPinch(sc,getZ,setZ){ if(!sc||sc._z) return; sc._z=1; let z0=1,d0=0,raf=0;
+  sc.addEventListener('wheel',e=>{ if(!e.ctrlKey&&!e.metaKey) return; e.preventDefault(); setZ(getZ()*Math.exp(-e.deltaY*.01)); },{passive:false});
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  sc.addEventListener('touchstart',e=>{ if(e.touches.length===2){ d0=dist(e.touches); z0=getZ(); } },{passive:true});
+  sc.addEventListener('touchmove',e=>{ if(e.touches.length!==2||!d0) return; e.preventDefault(); const r=dist(e.touches)/d0; cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>setZ(z0*r)); },{passive:false});
+  sc.addEventListener('touchend',e=>{ if(e.touches.length<2) d0=0; });
+  sc.addEventListener('gesturestart',e=>e.preventDefault()); sc.addEventListener('gesturechange',e=>e.preventDefault());
+}
+function setAZoom(z){ const sc=$('#ascroll'), c=$('#acanvas'), sz=$('#asize'), L=S._L; if(!sc||!c||!sz||!L) return; z=Math.max(.25,Math.min(2,z)); const old=S.zoom, cx=(sc.scrollLeft+sc.clientWidth/2)/old, cy=(sc.scrollTop+sc.clientHeight/2)/old; S.zoom=z; c.style.transform=`scale(${z})`; sz.style.width=L.w*z+'px'; sz.style.height=L.h*z+'px'; sc.scrollLeft=cx*z-sc.clientWidth/2; sc.scrollTop=cy*z-sc.clientHeight/2; const p=$('#apct'); if(p) p.textContent=Math.round(z*100)+'%'; }
+/* Line each generation up with the people it hangs from: parents centred over the focus person,
+   children centred under the couple, grandparents over parents, grandchildren under children. */
+function alignRows(tr,f){
+  const row=r=>$(`.row[data-r="${r}"]`,tr);
+  const span=els=>{ const bs=els.map(e=>e.getBoundingClientRect()); if(!bs.length) return null; return (Math.min(...bs.map(b=>b.left))+Math.max(...bs.map(b=>b.right)))/2; };
+  const cardsIn=r=>row(r)?$$('.card',row(r)):[];
+  let max=0; const shift=(r,target,els)=>{ const el=row(r), m=span(els||cardsIn(r)); if(!el||m==null||target==null) return; const d=Math.round((target-m)/(S.tzoom||1)); el.style.left=d+'px'; max=Math.max(max,Math.abs(d)); };
+  const fc=$('.card.focus',tr); if(!fc) return;
+  const fb=fc.getBoundingClientRect(), fx=fb.left+fb.width/2;
+  const pc=cardsIn(1).filter(c=>parentsOf(f).includes(c.dataset.id)), kc=cardsIn(3).filter(c=>(KIDS[f]||[]).includes(c.dataset.id));
+  shift(1,fx,pc);
+  const above=r=>{ const gs=row(r)?$$('.grp',row(r)).filter(g=>g.children.length):[]; if(gs.length===1){ const ids=$$('.card',gs[0]).map(c=>c.dataset.id), child=cardsIn(r+1).find(c=>(P[c.dataset.id]?.parents||[]).some(x=>ids.includes(x))); shift(r,child?span([child]):span(r===0?pc:cardsIn(r+1))); } else shift(r,span(r===0?pc:cardsIn(r+1))); };
+  above(0); above(-1);
+  const couple=[fc,...cardsIn(2).filter(c=>spousesOf(f).includes(c.dataset.id)&&(KIDS[f]||[]).some(k=>(P[k].parents||[]).includes(c.dataset.id)))];
+  shift(3,span(couple),kc.length?kc:null);
+  shift(4,span(kc.length?kc:cardsIn(3)));
+  tr.style.paddingLeft=tr.style.paddingRight=(28+max)+'px';
+}
+/* Put a person with several spouses in the middle, spouses alternating right/left, so every couple sits side by side. */
+function coupleOrder(grp){ if(grp.length<3) return grp; const c=[...grp].sort((a,b)=>spousesOf(b).filter(x=>grp.includes(x)).length-spousesOf(a).filter(x=>grp.includes(x)).length)[0]; const sp=spousesOf(c).filter(x=>grp.includes(x)), L=[], R=[]; sp.forEach((x,i)=>(i%2?L:R).push(x)); const rest=grp.filter(x=>x!==c&&!sp.includes(x)); return [...rest.slice(0,Math.floor(rest.length/2)),...L.reverse(),c,...R,...rest.slice(Math.floor(rest.length/2))]; }
+const q5=v=>Math.round(v)+.5;
+/* boxes: id -> {x,t,b,l,r,m}; rowOf: id -> row key. Draws classic family-tree connectors:
+   couple line between inner edges, one drop from the middle of that line, a sibling bar, and a stem to each child. */
+/* hl: optional Set of ids — when given, draw only the lines that join people in it (one blood line). */
+function famPath(boxes,rowOf,above,hl){
+  let d=''; const fams={};
+  const between=(L,R,r)=>Object.keys(boxes).some(k=>rowOf(k)===r&&boxes[k].x>L.x+1&&boxes[k].x<R.x-1);
+  for(const id in boxes){ const ps=(P[id]?.parents||[]).filter(pa=>pa in boxes&&above(pa,id)); if(!ps.length) continue; const k=ps.sort().join('+'); (fams[k]??={ps,kids:[]}).kids.push(id); }
+  const drawn=new Set(), fl=[];
+  for(const k in fams){ const {ps,kids}=fams[k], pb=ps.map(p=>boxes[p]); let px,py;
+    if(pb.length===2&&rowOf(ps[0])===rowOf(ps[1])){ const [L,R]=pb[0].x<pb[1].x?pb:[pb[1],pb[0]]; if(between(L,R,rowOf(ps[0]))){ px=(L.x+R.x)/2; py=Math.max(L.b,R.b); } else { px=(L.r+R.l)/2; py=Math.min(L.m,R.m); } if(!hl&&!(spousesOf(ps[0]).includes(ps[1]))){ d+=`M${q5(L.r)} ${q5(py)}H${q5(R.l)}`; } }
+    else { px=pb.reduce((a,b)=>a+b.x,0)/pb.length; py=Math.max(...pb.map(b=>b.b)); }
+    const kb=kids.map(c=>boxes[c]), top=Math.min(...kb.map(b=>b.t)), bot=Math.max(...pb.map(b=>b.b));
+    const xs=[px,...kb.map(b=>b.x)];
+    fl.push({px,py,kb,kids,ps,top,bot,x0:Math.min(...xs),x1:Math.max(...xs)});
+  }
+  /* Each family gets its own lane in the gap between generations, so sibling bars from different families never sit on top of each other. */
+  const gaps={}; for(const f of fl) (gaps[Math.round(f.bot)]??=[]).push(f);
+  for(const g of Object.values(gaps)){ g.sort((a,b)=>a.x0-b.x0||a.x1-b.x1); const ends=[]; for(const f of g){ let i=ends.findIndex(e=>e<f.x0-14); if(i<0){ i=ends.length; ends.push(0); } ends[i]=f.x1; f.lane=i; }
+    const n=ends.length, top=Math.min(...g.map(f=>f.top)), bot=Math.max(...g.map(f=>f.bot));
+    for(const f of g){ const by=bot+(top-bot)*(f.lane+1)/(n+1);
+      let kb=f.kb, x0=f.x0, x1=f.x1;
+      if(hl){ if(!f.ps.some(p=>hl.has(p))) continue; kb=f.kids.filter(c=>hl.has(c)).map(c=>boxes[c]); if(!kb.length) continue; const xs=[f.px,...kb.map(b=>b.x)]; x0=Math.min(...xs); x1=Math.max(...xs); }
+      d+=`M${q5(f.px)} ${q5(f.py)}V${q5(by)}`; if(x1-x0>1) d+=`M${q5(x0)} ${q5(by)}H${q5(x1)}`;
+      for(const b of kb) d+=`M${q5(b.x)} ${q5(by)}V${q5(b.t)}`; } }
+  for(const id in boxes) for(const s of spousesOf(id)){ if(!(s in boxes)||rowOf(s)!==rowOf(id)||(hl&&!(hl.has(id)&&hl.has(s)))) continue; const key=[id,s].sort().join('|'); if(drawn.has(key)) continue; drawn.add(key); const a=boxes[id],b=boxes[s],[L,R]=a.x<b.x?[a,b]:[b,a]; if(between(L,R,rowOf(id))){ const y=Math.min(L.t,R.t)-12; d+=`M${q5(L.x)} ${q5(L.t)}V${q5(y)}H${q5(R.x)}V${q5(R.t)}`; } else d+=`M${q5(L.r)} ${q5(Math.min(L.m,R.m))}H${q5(R.l)}`; }
+  return d;
+}
+/* Blood line of one person: everyone they descend from and everyone descended from them. */
+function lineage(id){ const set=new Set([id]); const up=[id]; while(up.length){ for(const p of parentsOf(up.pop())) if(!set.has(p)){ set.add(p); up.push(p); } } const dn=[...set]; const seen=new Set(dn); while(dn.length){ for(const c of KIDS[dn.pop()]||[]) if(!seen.has(c)){ seen.add(c); set.add(c); dn.push(c); } } return set; }
+function paintLineage(){ const cv=$('#acanvas'), hp=$('#hlp'), L=S._L; if(!cv||!hp||!L) return; const id=S.hl&&P[S.hl]&&(S.hl in L.X)?S.hl:null; const set=id?lineage(id):null;
+  cv.classList.toggle('hashl',!!id); hp.setAttribute('d',id?famPath(S._boxes,i=>L.Y[i],(pa,c)=>L.Y[pa]<L.Y[c],set):'');
+  for(const c of $$('.slot .card',cv)){ c.classList.toggle('inl',!!set&&set.has(c.dataset.id)); c.classList.toggle('sel',c.dataset.id===id); } }
+function drawTreeLines(wrap){
+  const svg=$('svg.ln',wrap); if(!svg) return; const R=wrap.getBoundingClientRect(), z=S.tzoom||1;
+  const boxes={}, row={};
+  for(const c of $$('.card[data-row]',wrap)){ const id=c.dataset.id; if(id in boxes) continue; const r=c.getBoundingClientRect(), L=(r.left-R.left)/z, T=(r.top-R.top)/z, W=r.width/z, H=r.height/z; boxes[id]={x:L+W/2,t:T,b:T+H,l:L,r:L+W,m:T+H/2}; row[id]=+c.dataset.row; }
+  const d=famPath(boxes,id=>row[id],(pa,c)=>row[pa]===row[c]-1);
+  const hid=S.hl&&(S.hl in boxes)?S.hl:null, set=hid?lineage(hid):null, hd=set?famPath(boxes,id=>row[id],(pa,c)=>row[pa]===row[c]-1,set):'';
+  wrap.classList.toggle('hashl',!!hid); const cb=$('#tcenter'); if(cb){ cb.hidden=!hid||hid===S.focus; if(hid) cb.textContent='Centre on '+nm(P[hid]).a; } for(const c of $$('.card[data-row]',wrap)){ c.classList.toggle('inl',!!set&&set.has(c.dataset.id)); c.classList.toggle('sel',c.dataset.id===hid); }
+  svg.setAttribute('width',wrap.scrollWidth); svg.setAttribute('height',wrap.scrollHeight); svg.innerHTML=`<path d="${d}"/><path class="hl" d="${hd}"/>`;
+}
+
+function layoutAll(){
+  const {gen,order}=gensAll(), rows={}; for(const id of order) (rows[gen[id]]??=[]).push(id);
+  const gs=Object.keys(rows).map(Number).sort((a,b)=>a-b), CW=146,CH=252,GX=16,GU=46,GY=96, X={}, U={};
+  for(const g of gs){ const seen=new Set(), us=[]; for(const id of rows[g]){ if(seen.has(id)) continue; const grp=[id]; seen.add(id); for(let i=0;i<grp.length;i++) for(const s of spousesOf(grp[i])) if(rows[g].includes(s)&&!seen.has(s)){ grp.push(s); seen.add(s); } us.push(coupleOrder(grp)); } U[g]=us; }
+  const place=g=>{ let x=0; for(const u of U[g]){ for(const id of u){ X[id]=x; x+=CW+GX; } x+=GU-GX; } };
+  gs.forEach(place);
+  const bary=(u,rel)=>{ const xs=u.flatMap(rel).filter(i=>i in X).map(i=>X[i]); return xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null; };
+  const sortRow=(g,rel)=>{ const c=U[g].map(u=>({u,k:bary(u,rel)??X[u[0]]})); c.sort((a,b)=>a.k-b.k); U[g]=c.map(o=>o.u); place(g); };
+  for(let i=0;i<3;i++){ gs.forEach(g=>sortRow(g,parentsOf)); [...gs].reverse().forEach(g=>sortRow(g,id=>KIDS[id]||[])); }
+  gs.forEach(g=>sortRow(g,parentsOf));
+  for(const g of gs){ let sh=0,n=0; for(const u of U[g]){ const b=bary(u,parentsOf); if(b!=null){ sh+=b-X[u[0]]; n++; } } if(n) for(const id of rows[g]) X[id]+=sh/n; }
+  const minX=Math.min(...Object.values(X)); for(const id in X) X[id]-=minX-20;
+  const Y={}; gs.forEach((g,i)=>rows[g].forEach(id=>Y[id]=40+i*(CH+GY)));
+  const w=Math.max(...Object.values(X))+CW+40, h=40+gs.length*(CH+GY);
+  return {X,Y,gs,rows,CW,CH,GY,w,h,gen};
+}
+function renderAll(){
+  const L=layoutAll(), z=S.zoom, boxes={};
+  for(const id in L.X){ const x=L.X[id], y=L.Y[id]; boxes[id]={x:x+L.CW/2,t:y,b:y+L.CH,l:x,r:x+L.CW,m:y+L.CH/2}; }
+  const d=famPath(boxes,id=>L.Y[id],(pa,c)=>L.Y[pa]<L.Y[c]);
+  const prev=$('#ascroll'), keep=S._acenter&&prev?[prev.scrollLeft,prev.scrollTop]:null;
+  const labs=L.gs.map(g=>`<div class="genlab" style="left:20px;top:${L.Y[L.rows[g][0]]-30}px">${esc(genLabel(g))}</div>`).join('');
+  $('#main').innerHTML=`<div class="allwrap"><div class="scrollx" id="ascroll"><div id="asize" style="width:${L.w*z}px;height:${L.h*z}px"><div class="canvas" id="acanvas" style="width:${L.w}px;height:${L.h}px;transform:scale(${z})"><svg class="ln" width="${L.w}" height="${L.h}" aria-hidden="true"><path d="${d}"/><path class="hl" id="hlp" d=""/></svg>${labs}${Object.keys(L.X).map(id=>`<div class="slot" style="left:${L.X[id]}px;top:${L.Y[id]}px">${card(id)}</div>`).join('')}</div></div></div><div class="tzoom"><button class="btn" data-act="zoom" data-z="-1" aria-label="Zoom out">−</button><button class="btn pct" data-act="zoom" data-z="100" aria-label="Reset zoom to 100%" id="apct">${Math.round(z*100)}%</button><button class="btn pct" data-act="zoom" data-z="0" aria-label="Fit everyone on screen">Fit</button><button class="btn" data-act="zoom" data-z="1" aria-label="Zoom in">+</button></div></div>`;
+  const sc=$('#ascroll'), e=egoId(); if(sc&&keep){ sc.scrollLeft=keep[0]; sc.scrollTop=keep[1]; } else if(sc&&e in L.X){ sc.scrollLeft=(L.X[e]+L.CW/2)*z-sc.clientWidth/2; sc.scrollTop=(L.Y[e]+L.CH/2)*z-sc.clientHeight/2; }
+  S._L=L; S._boxes=boxes; S._acenter=true; bindPinch(sc,()=>S.zoom,setAZoom); paintLineage();
+}
+function renderPeople(){
+  const {gen}=gensAll(), q=S.q.trim().toLowerCase();
+  const hay=p=>[p.zh,p.en,p.py,p.nick,p.gen,p.bornAt?.t,p.bornAt?.en,p.livesAt?.t,p.livesAt?.en,KIN[p.id]?.zh,KIN[p.id]?.en].join(' ').toLowerCase();
+  let ids=Object.keys(P).filter(i=>!q||hay(P[i]).includes(q));
+  ids.sort(S.sort==='name'?(a,b)=>nm(P[a]).a.localeCompare(nm(P[b]).a,'zh'):S.sort==='new'?(a,b)=>(P[b].createdAt||0)-(P[a].createdAt||0):(a,b)=>(gen[a]-gen[b])||byAge(a,b));
+  const total=Object.keys(P).length, photos=Object.values(P).reduce((a,p)=>a+(p.photos||[]).length,0), st=Object.keys(ST).length;
+  const listHTML=ids.length?`<div class="pgrid">${ids.map(i=>card(i)).join('')}</div>`:`<p class="lead">No one matches “${esc(S.q)}”.</p>`;
+  const lead=`${total} ${total===1?'person':'people'} · ${photos} photo${photos===1?'':'s'} · ${st} stor${st===1?'y':'ies'}`;
+  if($('#pq')){ $('#plist').innerHTML=listHTML; $('#plead').textContent=lead; return; }
+  $('#main').innerHTML=`<section class="band"><h1 class="ph2">Everyone you’ve recorded</h1><p class="lead" id="plead">${esc(lead)}</p><div class="ptools"><input type="search" id="pq" placeholder="Search names, pinyin, places, 称呼…" value="${esc(S.q)}" aria-label="Search people"><select id="psort" aria-label="Sort"><option value="gen"${S.sort==='gen'?' selected':''}>By generation</option><option value="name"${S.sort==='name'?' selected':''}>By name</option><option value="new"${S.sort==='new'?' selected':''}>Recently added</option></select>${S.canWrite?'<button class="btn pri" data-act="addLoose">+ Add someone</button>':''}</div><div id="plist">${listHTML}</div></section>`;
+}
+
+/* ---------- map ---------- */
+const EC='vendor/';
+function renderMap(){
+  if(!$('#chart')){
+    $('#main').innerHTML=`<div class="mapv"><div class="mapmain"><div id="pickban"></div><div class="mapbar"><div class="seg" style="flex:0 0 auto"><label><input type="radio" name="mp" value="china"${S.mapName==='china'?' checked':''}><span>China 中国</span></label><label><input type="radio" name="mp" value="world"${S.mapName==='world'?' checked':''}><span>World 世界</span></label></div><div class="legend"><span><i style="background:var(--red)"></i>Lives now 现居</span><span><i style="border:2px solid var(--ink)"></i>Born / hometown 出生地</span><span>Lines join the two. Pinch or scroll to zoom.</span></div></div><div id="chart"><p class="hint" style="padding:20px">Loading the map…</p></div></div><aside class="places" id="places"></aside></div>`;
+  }
+  renderMapSide();
+  loadScript(EC+'echarts.min.js').then(()=>Promise.all([loadScript(EC+'china.js'),loadScript(EC+'world.js')])).then(drawChart).catch(()=>{ const c=$('#chart'); if(c) c.innerHTML='<p class="hint" style="padding:20px">The map couldn’t load on this connection. The list of places still works, and you can try again later.</p>'; });
+}
+function renderMapSide(){
+  const ban=$('#pickban'); if(ban) ban.innerHTML=S.pick?`<div class="pickban"><b>Tap the map to place ${esc(nm(P[S.pick.pid]).a)}’s ${S.pick.f==='bornAt'?'hometown':'home now'}.</b> Zoom in first for accuracy.<button class="btn sm" data-act="pickCancel">Cancel</button></div>`:'';
+  const pl=$('#places'); if(!pl) return;
+  const grp={}; for(const p of Object.values(P)) for(const f of ['bornAt','livesAt']){ const v=p[f]; if(!v?.t&&!okPt(v)) continue; const k=(v.en||v.t||'Pinned place').trim(); (grp[k]??={born:[],lives:[],pt:okPt(v)})[f==='bornAt'?'born':'lives'].push(p.id); }
+  const ks=Object.keys(grp).sort((a,b)=>(grp[b].born.length+grp[b].lives.length)-(grp[a].born.length+grp[a].lives.length));
+  const chips=ids=>ids.map(i=>`<button class="chip" data-act="open" data-id="${esc(i)}">${avatar(P[i])}${esc(nm(P[i]).a)}</button>`).join(' ');
+  pl.innerHTML=`<h3>Places 地方</h3>${ks.length?ks.map(k=>`<div class="pl"><b>${esc(k)}</b><small>${grp[k].pt?'On the map':'Not pinned yet — open a profile and use Find or Pin'}</small>${grp[k].lives.length?`<p class="hint">Lives here 现居</p><div class="chips">${chips(grp[k].lives)}</div>`:''}${grp[k].born.length?`<p class="hint" style="margin-top:6px">Born / from here 出生地</p><div class="chips">${chips(grp[k].born)}</div>`:''}</div>`).join(''):'<p class="hint">No places yet. Add a hometown or where someone lives in their profile.</p>'}`;
+  if(chart) chart.setOption(chartOpt(),true);
+}
+function chartOpt(){
+  const red=col('--red'), ink=col('--ink'), mute=col('--mute'), line=col('--line'), paper=col('--paper');
+  const lives={}, born={}, lines=[];
+  for(const p of Object.values(P)){ const L=p.livesAt, B=p.bornAt; for(const [v,o] of [[L,lives],[B,born]]) if(okPt(v)){ const k=v.lng.toFixed(2)+','+v.lat.toFixed(2); (o[k]??={value:[v.lng,v.lat],ids:[],place:v.en||v.t||''}).ids.push(p.id); } if(okPt(L)&&okPt(B)&&Math.abs(L.lat-B.lat)+Math.abs(L.lng-B.lng)>0.05) lines.push({coords:[[B.lng,B.lat],[L.lng,L.lat]]}); }
+  const pts=o=>Object.values(o).map(v=>({value:v.value,ids:v.ids,place:v.place,name:v.ids.map(i=>nm(P[i]).a).join('、')}));
+  return {tooltip:{trigger:'item',formatter:x=>x.data&&x.data.ids?esc(x.data.place)+'<br>'+esc(x.data.name):''},
+    geo:{map:S.mapName,roam:true,scaleLimit:{min:.8,max:60},label:{show:false},itemStyle:{areaColor:paper,borderColor:mute,borderWidth:.4},emphasis:{label:{show:false},itemStyle:{areaColor:paper}}},
+    series:[{type:'lines',coordinateSystem:'geo',data:lines,silent:true,lineStyle:{color:mute,width:1.3,opacity:.6,curveness:.25}},
+      {type:'scatter',coordinateSystem:'geo',data:pts(born),symbol:'emptyCircle',symbolSize:12,itemStyle:{color:ink,borderWidth:2}},
+      {type:'scatter',coordinateSystem:'geo',data:pts(lives),symbolSize:13,itemStyle:{color:red},label:{show:true,position:'right',color:ink,fontSize:12,formatter:x=>x.data.ids.length>2?x.data.ids.length+' people':x.data.name}}]};
+}
+function drawChart(){
+  const el=$('#chart'); if(!el||!window.echarts) return; if(chart&&chart.getDom()!==el){ try{chart.dispose()}catch{} chart=null; }
+  if(!chart){ el.innerHTML=''; chart=echarts.init(el); new ResizeObserver(()=>chart&&chart.resize()).observe(el);
+    chart.on('click',x=>{ if(S.pick) return; const ids=x.data&&x.data.ids; if(ids&&ids.length) openSheet(ids[0]); });
+    chart.getZr().on('click',e=>{ if(!S.pick) return; const c=chart.convertFromPixel('geo',[e.offsetX,e.offsetY]); if(c&&isFinite(c[0])) savePick(c[0],c[1]); }); }
+  chart.setOption(chartOpt(),true);
+}
+function savePick(lng,lat){ const {pid,f}=S.pick, p=P[pid]; if(!p) return; p[f]={...(p[f]||{}),lat:+lat.toFixed(5),lng:+lng.toFixed(5)}; if(!p[f].t) p[f].t='Pinned on map'; touch(pid); S.pick=null; toast('Place pinned'); location.hash='#'+(S.back||'tree'); openSheet(pid,true); }
+
+/* ---------- book ---------- */
+const BOOKCSS=`.book{font:16px/1.6 "Noto Sans",-apple-system,"Noto Sans SC","PingFang SC",sans-serif;color:#1c1b19;background:#fff;max-width:860px;margin:0 auto}
+.book .cover{min-height:520px;display:grid;place-items:center;text-align:center;padding:60px 20px;border-bottom:1px solid #e2ded7;break-after:page}
+.book .cover .sl{display:inline-grid;place-items:center;width:110px;height:110px;border-radius:10px;background:#b0232b;color:#fff;font:700 64px/1 "Noto Serif","Noto Serif SC",serif;box-shadow:inset 0 0 0 6px #b0232b,inset 0 0 0 9px #fff8}
+.book .cover h1{font:700 52px/1.1 "Noto Serif","Noto Serif SC",serif;margin:28px 0 6px}
+.book .cover p{color:#6b665e;margin:4px 0}
+.book h2{font:700 26px "Noto Serif","Noto Serif SC",serif;margin:44px 0 6px;padding-bottom:8px;border-bottom:2px solid #b0232b;break-after:avoid}
+.book .bp{display:grid;grid-template-columns:170px 1fr;gap:24px;padding:26px 0;border-bottom:1px solid #e2ded7;break-inside:avoid}
+.book .bph img,.book .bph .mono{width:170px;height:200px;object-fit:cover;border-radius:10px;background:#f5f4f1;display:grid;place-items:center;font:700 64px "Noto Serif","Noto Serif SC",serif;color:#d8d3cb}
+.book h3{font:700 28px/1.2 "Noto Serif","Noto Serif SC",serif;margin:0}
+.book h3 small{font:400 16px sans-serif;color:#6b665e;margin-left:8px}
+.book .en{margin:2px 0 0;color:#6b665e}
+.book .k{margin:8px 0 10px;color:#b0232b;font-family:"Noto Serif","Noto Serif SC",serif}
+.book .k i{font-style:normal;font-family:sans-serif;font-size:14px}
+.book dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0 0 10px;font-size:15px}
+.book dt{color:#6b665e}.book dd{margin:0}
+.book .bio,.book .st p{white-space:pre-wrap}
+.book .st{margin-top:14px;padding-left:14px;border-left:3px solid #e2ded7}
+.book .st h4{margin:0;font:700 17px "Noto Serif","Noto Serif SC",serif}
+.book .st h4 small{font:400 13px sans-serif;color:#6b665e;margin-left:6px}
+.book .st .tr{color:#6b665e}
+.book .st img,.book .more img{width:120px;height:120px;object-fit:cover;border-radius:8px;margin:8px 8px 0 0}
+@media(max-width:600px){.book .bp{grid-template-columns:1fr}.book .bph img,.book .bph .mono{width:100%;height:260px}}`;
+document.head.insertAdjacentHTML('beforeend',`<style>${BOOKCSS}</style>`);
+function facts(p,contact){ const r=[]; const pl=v=>v?((v.t||'')+(v.en&&v.en!==v.t?` (${v.en})`:'')):'';
+  for(const [k,l] of [['born','Born 出生'],['lunar','Lunar birthday 农历生日'],['died','Passed away 逝世'],['gen','Generation name 字辈'],['order','Birth order 排行']]) if(p[k]) r.push([l,String(p[k])]);
+  if(pl(p.bornAt)) r.push(['Hometown 出生地',pl(p.bornAt)]); if(pl(p.livesAt)) r.push(['Lives in 现居',pl(p.livesAt)]);
+  if(contact) for(const [k,l] of [['phone','Phone 电话'],['wechat','WeChat 微信'],['email','Email 邮箱'],['addr','Address 地址'],['other','Other contact 其他']]) if(p[k]) r.push([l,p[k]]);
+  return r; }
+function bookHTML(img){
+  const L=gensAll(), by={}; for(const id of L.order) (by[L.gen[id]]??=[]).push(id); const gs=Object.keys(by).map(Number).sort((a,b)=>a-b); const ego=P[egoId()];
+  const person=id=>{ const p=P[id], n=nm(p), k=KIN[id], ph=[p.avatar,...(p.photos||[]).filter(x=>x!==p.avatar)].filter(Boolean);
+    return `<section class="bp"><div class="bph">${ph[0]?`<img src="${esc(img(ph[0]))}" alt="">`:`<div class="mono">${esc(initial(p))}</div>`}</div><div><h3>${esc(n.a)}${p.zh&&p.py?`<small>${esc(p.py)}</small>`:''}</h3>${p.zh&&p.en?`<p class="en">${esc(p.en)}${p.nick?' · '+esc(p.nick):''}</p>`:''}${k&&k.zh?`<p class="k">${esc(k.zh)} <i>${esc(k.py)}</i> · ${esc(k.en)}</p>`:id===KIN_EGO?'<p class="k">This book’s kinship terms are as said by this person</p>':''}<dl>${facts(p,S.contact).map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>${p.bio?`<p class="bio">${esc(p.bio)}</p>`:''}${S.stories?storiesOf(id).map(s=>`<div class="st"><h4>${esc(s.title||'A story')}${s.when?`<small>${esc(s.when)}</small>`:''}</h4>${s.text?`<p>${esc(s.text)}</p>`:''}${s.tr?`<p class="tr">${esc(s.tr)}</p>`:''}${(s.media||[]).filter(m=>m.type==='image').map(m=>`<img src="${esc(img(m.id))}" alt="">`).join('')}</div>`).join(''):''}${ph.length>1?`<div class="more">${ph.slice(1,9).map(x=>`<img src="${esc(img(x))}" alt="">`).join('')}</div>`:''}</div></section>`; };
+  const date=new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long'});
+  return `<div class="cover"><div><span class="sl">家</span><h1>${esc(META.family||'Our Family')}</h1><p style="font:600 20px 'Noto Serif','Noto Serif SC',serif;color:#b0232b">家谱 · Family Register</p><p>${Object.keys(P).length} relatives · compiled ${esc(date)}</p>${ego?`<p>Kinship terms (称呼) are written as ${esc(nm(ego).a)} would say them.</p>`:''}</div></div>${gs.map(g=>`<h2>${esc(genLabel(g))}</h2>${by[g].sort(byAge).map(person).join('')}`).join('')}`;
+}
+function renderBook(){
+  const has=Object.keys(P).length;
+  $('#main').innerHTML=`<section class="band"><h1 class="ph2">The family book</h1><p class="lead">A keepsake for your kids: every person, their photos, what to call them, and their stories, grouped by generation. Download it as a web page, open it, and use your browser’s Print → Save as PDF to make a printable book.</p>
+  <div class="booktools">${S.canWrite?`<label class="fld"><span>Family name for the cover<b>家族名</b></span><input id="famIn" value="${esc(META.family||'')}" placeholder="The Wong Family 黄家"></label>`:''}<label class="check"><input type="checkbox" id="cOpt"${S.contact?' checked':''}> Include contact details</label><label class="check"><input type="checkbox" id="sOpt"${S.stories?' checked':''}> Include stories</label></div>
+  <div class="booktools">${dl&&has?'<button class="btn pri" data-act="dlBook">Download book (.html)</button>':''}${dl&&has?'<button class="btn" data-act="dlJson">Back up everything (.json)</button>':''}${S.canWrite&&db?'<button class="btn ghost" data-act="restore">Restore from backup</button>':''}</div>
+  ${dl?'':'<p class="hint">Downloads aren’t available in this view.</p>'}
+  ${has?`<div style="border:1px solid var(--line);border-radius:16px;padding:0 clamp(14px,4vw,44px) 30px;background:#fff;overflow:hidden"><div class="book">${bookHTML(blob)}</div></div>`:'<p class="lead">Add some people first.</p>'}</section>`;
+}
+async function toDataURL(id){ try{ const r=await fetch(blob(id)); const b=await r.blob(); const bm=await createImageBitmap(b); const sc=Math.min(1,700/Math.max(bm.width,bm.height)); const c=document.createElement('canvas'); c.width=Math.round(bm.width*sc); c.height=Math.round(bm.height*sc); c.getContext('2d').drawImage(bm,0,0,c.width,c.height); return c.toDataURL('image/jpeg',.82); }catch{ return ''; } }
+async function dlBook(btn){
+  btn.disabled=true; const ids=new Set(); const L=bookHTML(id=>{ids.add(id);return id;}); let i=0; const map={};
+  for(const id of ids){ i++; btn.textContent=`Preparing photos ${i} of ${ids.size}…`; map[id]=await toDataURL(id); }
+  const html=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(META.family||'Family')} 家谱</title><style>body{margin:0;padding:20px}${BOOKCSS}@page{margin:16mm}</style></head><body><div class="book">${bookHTML(id=>map[id]||'')}</div></body></html>`;
+  btn.textContent='Saving…';
+  try{ await dl.save({filename:`${(META.family||'family').replace(/[^\w\- ]+/g,'').trim()||'family'}-book.html`,data:new Blob([html])}); toast('Saved. Open it and print to PDF.'); }catch(e){ toast(e?.code==='declined'?'Download cancelled':'Couldn’t save: '+(e?.message||e?.code||'error')); }
+  btn.disabled=false; btn.textContent='Download book (.html)';
+}
+async function dlJson(){
+  const ids=new Set(); for(const p of Object.values(P)){ (p.photos||[]).forEach(x=>ids.add(x)); if(p.avatar) ids.add(p.avatar); } for(const s of Object.values(ST)) (s.media||[]).forEach(m=>ids.add(m.id));
+  const head=JSON.stringify({app:'family-register',version:2,exported:new Date().toISOString(),meta:META,people:Object.values(P),stories:Object.values(ST)});
+  const parts=[head.slice(0,-1),',"media":{']; let n=0, miss=0;
+  for(const id of ids){ toast(`Packing media ${n+miss+1} of ${ids.size}…`,0); const m=await localMedia.get(id); if(!m){ miss++; continue; }
+    const url=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsDataURL(new Blob([m.buf],{type:m.type})); });
+    parts.push((n++?',':'')+JSON.stringify(id)+':'+JSON.stringify(url)); }
+  parts.push('}}');
+  toast(miss?`${miss} media file(s) missing from this iPad`:`Packed ${n} media file(s)`,5000);
+  try{ await dl.save({filename:`family-register-full-${new Date().toLocaleDateString('en-CA')}.json`,data:new Blob(parts)}); toast('Backup saved'); }catch(e){ toast(e?.code==='declined'?'Backup cancelled':'Couldn’t save backup'); }
+}
+
+/* ---------- saving ---------- */
+function touch(id,col='people'){ const o=col==='people'?P[id]:ST[id]; if(!o) return; o.updatedAt=Date.now(); pend.add(col+id); clearTimeout(timers[col+id]); timers[col+id]=setTimeout(()=>flush(col,id),700); status('Saving…'); }
+async function flush(col,id){ const k=col+id; clearTimeout(timers[k]); delete timers[k]; if(busy[k]){ again[k]=true; return; } const o=col==='people'?P[id]:ST[id]; if(!db){ pend.delete(k); status('Not saved',true); return; } if(!o){ pend.delete(k); return; } busy[k]=true; pend.add(k);
+  try{ await db.collection(col).doc(id).set(JSON.parse(JSON.stringify(o))); status('Saved'); }catch(e){ status('Not saved',true); toast(e?.code==='quota_exceeded'?'Storage is full: '+e.message:'Couldn’t save — check free space on the iPad. Your edit is kept on screen.'); }
+  busy[k]=false; if(again[k]){ again[k]=false; return flush(col,id); } if(!timers[k]) pend.delete(k); }
+async function saveNow(ids,col='people'){ for(const id of ids) pend.add(col+id); for(const id of ids) await flush(col,id); }
+async function saveMeta(){ if(!db) return; try{ await db.doc('meta/settings').set({...META}); }catch{ toast('Couldn’t save settings'); } }
+const addU=(o,k,v)=>{ o[k]=(o[k]||[]).filter(x=>x!==v); o[k].push(v); };
+const rmU=(o,k,v)=>{ if(o) o[k]=(o[k]||[]).filter(x=>x!==v); };
+function blank(extra){ return {id:newId(),createdAt:Date.now(),parents:[],spouses:[],photos:[],...extra}; }
+function refresh(){ index(); kinAll(); renderMain(); if(S.sheet) renderSheet(); }
+
+/* ---------- add relative ---------- */
+const KLAB={parent:'parent 父母',sibling:'sibling 兄弟姐妹',spouse:'spouse 配偶',child:'child 子女',loose:'person'};
+function openAdd(kind,pid){
+  const p=P[pid], others=Object.keys(P).filter(i=>i!==pid&&!(p?.parents||[]).includes(i)&&!(p?.spouses||[]).includes(i)&&!(KIDS[pid]||[]).includes(i)).sort((a,b)=>nm(P[a]).a.localeCompare(nm(P[b]).a,'zh'));
+  let gdef=''; if(kind==='parent'){ const o=parentsOf(pid)[0]; if(o) gdef=P[o].gender==='m'?'f':P[o].gender==='f'?'m':''; } if(kind==='spouse'&&p) gdef=p.gender==='m'?'f':p.gender==='f'?'m':'';
+  const sp=spousesOf(pid);
+  const newF=`<div class="form"><div class="f2"><label class="fld"><span>Chinese name<b>中文名</b></span><input name="zh" lang="zh" autocomplete="off"></label><label class="fld"><span>English name<b>英文名</b></span><input name="en" autocomplete="off"></label></div><div class="fld"><span>Gender<b>性别</b></span>${seg('ag',gdef,false)}</div><label class="fld"><span>Born<b>出生</b></span><input name="born" placeholder="1952-08-03 or 1952"></label>${kind==='child'&&sp.length?`<label class="fld"><span>Other parent<b>另一位父母</b></span><select name="other"><option value="">Not recorded</option>${sp.map(s=>`<option value="${esc(s)}"${sp.length===1?' selected':''}>${esc(nm(P[s]).a)}</option>`).join('')}</select></label>`:''}</div>`;
+  const exF=others.length&&kind!=='loose'?`<label class="fld"><span>Choose someone already in the register</span><select name="ex"><option value="">—</option>${others.map(i=>`<option value="${esc(i)}">${esc(nm(P[i]).a+(nm(P[i]).b&&P[i].zh?' · '+nm(P[i]).b:''))}</option>`).join('')}</select></label>`:'';
+  modal(`<form class="dlg" id="addF"><h2>Add a ${esc(KLAB[kind])}</h2>${p?`<p class="hint">of ${esc(nm(p).a)}${kind==='sibling'&&!parentsOf(pid).length?' — an “unknown parent” placeholder will connect them; fill it in later':''}</p>`:''}${exF?`<div class="tabs2 seg"><label><input type="radio" name="mode" value="new" checked><span>New person</span></label><label><input type="radio" name="mode" value="ex"><span>Already added</span></label></div>`:''}<div id="mNew">${newF}</div>${exF?`<div id="mEx" hidden>${exF}</div>`:''}<div class="row2"><button type="button" class="btn ghost" data-act="mclose">Cancel</button><button class="btn pri" type="submit">Add</button></div></form>`);
+  const f=$('#addF'); f.addEventListener('change',e=>{ if(e.target.name==='mode'){ $('#mNew').hidden=e.target.value!=='new'; $('#mEx').hidden=e.target.value!=='ex'; } });
+  setTimeout(()=>f.zh?.focus(),50);
+  f.addEventListener('submit',async e=>{ e.preventDefault(); const fd=new FormData(f); const ex=fd.get('mode')==='ex'?fd.get('ex'):'';
+    if(fd.get('mode')==='ex'&&!ex) return toast('Choose a person');
+    const np=ex?null:{zh:(fd.get('zh')||'').trim(),en:(fd.get('en')||'').trim(),gender:fd.get('ag')||'',born:(fd.get('born')||'').trim()};
+    if(np&&!np.zh&&!np.en) return toast('Add a Chinese or English name');
+    if(np){ np.py=autoPy(np.zh); }
+    closeModal(); await doAdd(kind,pid,np,ex,fd.get('other')||''); });
+}
+async function doAdd(kind,pid,np,ex,other){
+  const w=new Set(); let id=ex; if(!id){ const b=blank(np); id=b.id; P[id]=b; w.add(id); } const a=P[pid], b=P[id];
+  if(kind==='parent'){ const ph=parentsOf(pid).find(x=>P[x].unknown&&!P[x].zh&&!P[x].en); if(ph&&!ex){ Object.assign(P[ph],np,{unknown:false}); refresh(); toast(`Added ${nm(P[ph]).a}`); P[id]&&delete P[id]; return saveNow([ph]); } const cur=parentsOf(pid); if(cur.length>=2){ toast('Already has two parents'); return; } addU(a,'parents',id); w.add(pid); const o=cur[0]; if(o&&!spousesOf(o).length&&!spousesOf(id).length){ addU(P[o],'spouses',id); addU(b,'spouses',o); w.add(o); w.add(id); } }
+  if(kind==='child'){ if((b.parents||[]).filter(x=>P[x]).length>=2){ toast('That person already has two parents'); return; } addU(b,'parents',pid); if(other&&other!==id) addU(b,'parents',other); w.add(id); }
+  if(kind==='spouse'){ addU(a,'spouses',id); addU(b,'spouses',pid); w.add(pid); w.add(id); }
+  if(kind==='sibling'){ let ps=parentsOf(pid); if(!ps.length){ const ph=blank({unknown:true,gender:''}); P[ph.id]=ph; a.parents=[ph.id]; ps=[ph.id]; w.add(ph.id); w.add(pid); } b.parents=[...new Set([...(b.parents||[]),...ps])].slice(0,2); w.add(id); }
+  if(kind==='loose'&&!META.me){ META.me=id; saveMeta(); }
+  refresh(); toast(`Added ${nm(b).a}`); await saveNow([...w]);
+}
+
+/* ---------- sheet ---------- */
+function openSheet(id,edit){ if(!P[id]) return; S.sheet=id; S.edit=!!edit&&S.canWrite; const sh=$('#sheet'); sh.hidden=false; $('#scrim').hidden=false; document.body.classList.add('sheet-open'); renderSheet(); $('.sbody',sh)?.scrollTo(0,0); if(S.view==='tree') requestAnimationFrame(()=>{ const t=$('#tree'); if(t) drawTreeLines(t); }); }
+function closeSheet(){ S.sheet=null; S.edit=false; $('#sheet').hidden=true; $('#scrim').hidden=true; document.body.classList.remove('sheet-open'); if(dict&&dictTarget) dict.stop().catch(()=>{}); if(S.view==='tree') requestAnimationFrame(()=>{ const t=$('#tree'); if(t) drawTreeLines(t); }); }
+function renderSheet(){
+  const id=S.sheet, p=P[id]; if(!p) return closeSheet(); const sh=$('#sheet'); const st=$('.sbody',sh)?.scrollTop||0;
+  sh.innerHTML=`<div class="shead"><button class="icon" data-act="close" aria-label="Close">${IC.close}</button><span class="sp"></span>${S.view!=='tree'||S.focus!==id?`<button class="btn sm ghost" data-act="center" data-id="${esc(id)}">Show in tree</button>`:''}${S.canWrite?`<button class="btn sm${S.edit?' pri':''}" data-act="toggleEdit">${S.edit?'Done':'Edit 编辑'}</button>`:''}</div><div class="sbody">${S.edit?sheetEdit(p):sheetView(p)}</div>`;
+  $('.sbody',sh).scrollTop=st;
+}
+function kinBox(id){ const k=KIN[id], eg=P[KIN_EGO]; if(id===KIN_EGO) return `<div class="kinbox"><p>Kinship terms across the app are shown as <b>${esc(nm(P[id]).a)}</b> would say them. Change this with “称呼 as said by” at the top.</p></div>`; if(!k) return eg?`<div class="kinbox"><p>Not yet connected to ${esc(nm(eg).a)} in the tree. Link them through a parent, spouse or child.</p></div>`:''; const who=`<small>What ${esc(nm(eg).a)} calls them${k.chain?` — ${esc(k.chain)}`:''}</small>`; if(k.unsure&&k.opts) return `<div class="kinbox unsure"><span class="big">${esc(k.opts[0][0])}<span class="or">or</span>${esc(k.opts[1][0])}</span><p><b>${esc(k.opts[0][1])}</b> (if older) or <b>${esc(k.opts[1][1])}</b> (if younger) · ${esc(k.en)}${who}<small class="tip">Which one depends on who is older. Add birth dates or birth order (排行) to settle it.</small></p></div>`; return `<div class="kinbox"><span class="big">${esc(k.zh)}</span><p><b>${esc(k.py)}</b> · ${esc(k.en)}${who}</p></div>`; }
+function famChips(ids,unlink){ return ids.map(i=>`<span class="chip"><button class="chip" style="border:0;padding:0;min-height:0;background:none" data-act="open" data-id="${esc(i)}">${avatar(P[i])}${esc(nm(P[i]).a)}${KIN[i]?.zh&&i!==KIN_EGO?` <em>${esc(KIN[i].zh)}</em>`:''}</button>${unlink?`<button class="x" data-act="unlink" data-rel="${unlink}" data-o="${esc(i)}" aria-label="Remove link">×</button>`:''}</span>`).join(''); }
+function famRows(id,edit){ const p=P[id]; const rows=[['Parents 父母',parentsOf(id),'parent'],['Spouse 配偶',spousesOf(id),'spouse'],['Siblings 兄弟姐妹',SIB[id]||[],null],['Children 子女',KIDS[id]||[],'child']];
+  return rows.map(([l,ids,rel])=>(ids.length||edit)?`<div class="famrow"><b>${l}</b><div class="chips">${famChips(ids,edit&&rel)}${edit?`<button class="btn sm ghost" data-act="add" data-k="${rel||'sibling'}" data-for="${esc(id)}"${rel==='parent'&&ids.length>=2?' disabled':''}>+ Add</button>`:''}</div></div>`:'').join('')+(edit?'<p class="hint">Siblings come from shared parents. To remove one, unlink the parent on their profile.</p>':''); }
+function storyView(s){ return `<div class="story"><h4>${esc(s.title||'A story')}${s.when?`<small>${esc(s.when)}</small>`:''}</h4>${s.text?`<p>${esc(s.text)}</p>`:''}${s.tr?`<p class="tr">${esc(s.tr)}</p>`:''}${mediaHTML(s.media,false)}</div>`; }
+function mediaHTML(list,edit,sid){ if(!list||!list.length) return ''; return `<div class="media">${list.map(m=>`<div>${m.type==='video'?`<video src="${esc(blob(m.id))}" controls playsinline preload="metadata"></video>`:m.type==='audio'?`<audio src="${esc(blob(m.id))}" controls preload="metadata"></audio>`:`<img src="${esc(blob(m.id))}" alt="" loading="lazy">`}${edit?`<div class="ov"><button data-act="rmMedia" data-sid="${esc(sid)}" data-mid="${esc(m.id)}" aria-label="Remove">×</button></div>`:''}</div>`).join('')}</div>`; }
+function sheetView(p){
+  const id=p.id, n=nm(p), ph=[p.avatar,...(p.photos||[]).filter(x=>x!==p.avatar)].filter(Boolean), sts=storiesOf(id), fx=facts(p,true);
+  const link=(k,v)=>k==='Phone 电话'?`<a href="tel:${esc(v.replace(/[^\d+]/g,''))}">${esc(v)}</a>`:k==='Email 邮箱'?`<a href="mailto:${esc(v)}">${esc(v)}</a>`:esc(v);
+  return `<div class="gal">${ph.length?ph.map(x=>`<div><img src="${esc(blob(x))}" alt=""></div>`).join(''):`<div><div class="mono">${esc(initial(p))}</div></div>`}</div>${ph.length>1?`<p class="hint" style="margin-top:6px">${ph.length} photos — swipe</p>`:''}
+  <h2 class="pname">${esc(n.a)}</h2>${p.zh&&(p.py||p.en)?`<p class="ppy">${esc([p.py,p.en,p.nick].filter(Boolean).join(' · '))}</p>`:p.nick?`<p class="ppy">${esc(p.nick)}</p>`:''}
+  ${kinBox(id)}
+  ${fx.length?`<div class="sec"><h3>Details <span>资料</span></h3><dl class="facts">${fx.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${link(a,b)}</dd>`).join('')}</dl></div>`:S.canWrite?`<p class="hint" style="margin-top:20px">No details yet — tap Edit to add birthday, hometown and contact info.</p>`:''}
+  ${p.bio?`<div class="sec"><h3>About <span>简介</span></h3><p class="bio">${esc(p.bio)}</p></div>`:''}
+  <div class="sec"><h3>Family <span>家人</span></h3>${famRows(id,false)}</div>
+  <div class="sec"><h3>Stories <span>故事</span></h3>${sts.length?sts.map(storyView).join(''):'<p class="hint">No stories yet.</p>'}${S.canWrite?`<button class="btn" data-act="addStory">+ Add a story</button>`:''}</div>`;
+}
+const fld=(f,label,zh,v,extra='')=>`<label class="fld"><span>${label}<b>${zh}</b></span><input data-f="${f}" value="${esc(v??'')}" ${extra}></label>`;
+function micB(){ return dict?`<button type="button" class="mic" data-act="mic" aria-label="Dictate">${IC.mic}</button>`:''; }
+function placeF(p,f,label,zh){ const v=p[f]||{}; return `<div class="fld place"><span>${label}<b>${zh}</b></span><input data-f="${f}.t" value="${esc(v.t||'')}" placeholder="Village, town or city — e.g. 广东台山"><div class="acts">${sample?`<button type="button" class="btn sm" data-act="find" data-f="${f}">Find on map</button>`:''}<button type="button" class="btn sm ghost" data-act="pin" data-f="${f}">${IC.pin} Pin by hand</button><span class="ok">${okPt(v)?`Pinned ✓ ${esc(v.en||'')} (${v.lat.toFixed(2)}, ${v.lng.toFixed(2)})`:'Not on the map yet'}</span></div></div>`; }
+function sheetEdit(p){
+  const id=p.id, sts=storiesOf(id);
+  return `<div class="sec drop" data-drop="photos"><h3>Photos <span>照片</span></h3><div class="media">${(p.photos||[]).map(x=>`<div><img src="${esc(blob(x))}" alt="" loading="lazy"><div class="ov"><button class="${(p.avatar||p.photos[0])===x?'on':''}" data-act="setAv" data-mid="${esc(x)}" aria-label="Use as profile photo" title="Profile photo">★</button><button data-act="rmPhoto" data-mid="${esc(x)}" aria-label="Delete photo">×</button></div></div>`).join('')}</div>${assets?`<button class="btn" style="margin-top:10px" data-act="upPhoto">${IC.cam} Add photos 添加照片</button><p class="hint" style="margin-top:6px">Take a photo, pick from your library, drag photos onto this section, or copy a photo and paste it here. Photos are resized to save space.</p>`:'<p class="hint">Photo uploads need editor access.</p>'}</div>
+  <div class="sec"><h3>Name <span>姓名</span></h3><div class="form"><div class="f2">${fld('zh','Chinese name','中文名',p.zh,'lang="zh" autocomplete="off"')}${fld('py','Pinyin','拼音',p.py,'autocomplete="off"')}</div><div class="f2">${fld('en','English name','英文名',p.en,'autocomplete="off"')}${fld('nick','Nickname','小名',p.nick,'autocomplete="off"')}</div><div class="fld"><span>Gender<b>性别</b></span>${seg('g_'+id,p.gender||'',true)}</div><p class="hint">Pinyin fills in automatically from the Chinese name; edit it if a character is read differently.</p></div></div>
+  <div class="sec"><h3>Dates & order <span>日期</span></h3><div class="form"><div class="f2">${fld('born','Born','出生',p.born,'placeholder="1952-08-03 or 1952"')}${fld('lunar','Lunar birthday','农历生日',p.lunar,'placeholder="八月十五"')}</div><div class="f2">${fld('died','Passed away','逝世',p.died,'placeholder="Leave blank if living"')}${fld('order','Birth order among siblings','排行',p.order,'type="number" min="1" inputmode="numeric" placeholder="1 = eldest"')}</div>${fld('gen','Generation name','字辈',p.gen,'placeholder="The shared character, e.g. 国"')}<p class="hint">Birth dates or birth order decide terms like 伯伯 vs 叔叔 and 哥哥 vs 弟弟.</p></div></div>
+  <div class="sec"><h3>Places <span>地方</span></h3><div class="form">${placeF(p,'bornAt','Hometown / born in','出生地 · 老家')}${placeF(p,'livesAt','Lives now','现居')}</div></div>
+  <div class="sec"><h3>Contact <span>联系方式</span></h3><div class="form"><div class="f2">${fld('phone','Phone','电话',p.phone,'type="tel" autocomplete="off"')}${fld('wechat','WeChat ID','微信',p.wechat,'autocomplete="off"')}</div><div class="f2">${fld('email','Email','邮箱',p.email,'type="email" autocomplete="off"')}${fld('other','Other','其他',p.other,'placeholder="WhatsApp, QQ, Douyin…" autocomplete="off"')}</div>${fld('addr','Address','地址',p.addr,'autocomplete="off"')}</div></div>
+  <div class="sec"><h3>About <span>简介</span></h3><div class="fld fieldwrap"><textarea data-f="bio" placeholder="Work, personality, what they remember, how you met…">${esc(p.bio||'')}</textarea>${micB()}</div><p class="hint">${dict?'Tap the microphone to dictate.':'Tip: tap the microphone on the iPad keyboard to dictate in English or Chinese.'}</p></div>
+  <div class="sec"><h3>Family <span>家人</span></h3>${famRows(id,true)}</div>
+  <div class="sec"><h3>Stories <span>故事</span></h3>${sts.map(s=>`<div class="story drop" data-drop="story" data-sid="${esc(s.id)}"><div class="form"><div class="f2"><label class="fld"><span>Title<b>标题</b></span><input data-sf="title" data-sid="${esc(s.id)}" value="${esc(s.title||'')}" placeholder="Moving to Guangzhou"></label><label class="fld"><span>When<b>时间</b></span><input data-sf="when" data-sid="${esc(s.id)}" value="${esc(s.when||'')}" placeholder="1970s"></label></div><div class="fld fieldwrap"><span>Story, in their words<b>内容</b></span><textarea data-sf="text" data-sid="${esc(s.id)}">${esc(s.text||'')}</textarea>${micB()}</div>${sample?`<div><button type="button" class="btn sm" data-act="tr" data-sid="${esc(s.id)}">Translate 翻译 (English ⇄ 中文)</button></div>`:''}${s.tr||sample?`<label class="fld"><span>Translation<b>译文</b></span><textarea data-sf="tr" data-sid="${esc(s.id)}" style="min-height:80px">${esc(s.tr||'')}</textarea></label>`:''}${mediaHTML(s.media,true,s.id)}<div style="display:flex;gap:8px;flex-wrap:wrap">${assets?`<button type="button" class="btn sm" data-act="upMedia" data-sid="${esc(s.id)}">+ Photo, video or audio</button>`:''}<button type="button" class="btn sm ghost" style="color:var(--red)" data-act="delStory" data-sid="${esc(s.id)}">Delete story</button></div></div></div>`).join('')}<button class="btn" data-act="addStory">+ Add a story</button></div>
+  <div class="danger"><button class="btn ghost" data-act="delPerson">Delete this person</button></div>
+  <div class="savebar"><span class="hint">Changes save automatically.</span><button class="btn pri" data-act="toggleEdit">Done</button></div>`;
+}
+
+/* ---------- modal ---------- */
+function modal(html){ const m=$('#modal'); m.innerHTML=html; m.hidden=false; }
+function closeModal(){ const m=$('#modal'); m.hidden=true; m.innerHTML=''; }
+function confirmBox(title,body,okLabel,fn){ modal(`<div class="dlg"><h2>${esc(title)}</h2><p>${esc(body)}</p><div class="row2"><button class="btn ghost" data-act="mclose">Cancel</button><button class="btn pri" id="mok">${esc(okLabel)}</button></div></div>`); $('#mok').onclick=()=>{ closeModal(); fn(); }; }
+
+/* ---------- uploads ---------- */
+async function prepImage(f){ if(!/^image\/(jpeg|png|webp|heic|heif)/.test(f.type)) return f; try{ const bm=await createImageBitmap(f); const sc=Math.min(1,1600/Math.max(bm.width,bm.height)); const c=document.createElement('canvas'); c.width=Math.round(bm.width*sc); c.height=Math.round(bm.height*sc); c.getContext('2d').drawImage(bm,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',.86)); }catch{ return f; } }
+async function uploadFiles(files){ const out=[]; let i=0; for(const f of files){ i++; toast(`Uploading ${i} of ${files.length}…`,0); try{ const b=await prepImage(f); if(b.size>20*1024*1024) throw {message:'over 20 MB — trim the video first'}; const r=await assets.upload(b); const t=(r.contentType||b.type||f.type||'').split('/')[0]; out.push({id:r.id,type:t==='video'||t==='audio'?t:'image'}); }catch(e){ toast(`Couldn’t upload ${f.name}: ${e?.message||e?.code||'error'}`,5000); await new Promise(r=>setTimeout(r,1500)); } } if(out.length) toast(`Uploaded ${out.length} file${out.length>1?'s':''}`); return out; }
+let fileCb=null; function pickFiles(accept,cb){ const fi=$('#fileIn'); fi.value=''; fi.accept=accept; fileCb=cb; fi.click(); }
+$('#fileIn').addEventListener('change',e=>{ const fs=[...e.target.files]; if(fs.length&&fileCb) fileCb(fs); fileCb=null; });
+async function addPhotos(id,fs){ const up=await uploadFiles(fs); const q=P[id]; if(!q||!up.length) return; q.photos=[...(q.photos||[]),...up.map(u=>u.id)]; if(!q.avatar) q.avatar=q.photos[0]; refresh(); saveNow([id]); }
+async function addMedia(sid,fs){ const up=await uploadFiles(fs); const s=ST[sid]; if(!s||!up.length) return; s.media=[...(s.media||[]),...up]; renderSheet(); saveNow([sid],'stories'); }
+const mediaOk=f=>/^(image|video|audio)\//.test(f.type);
+function takeFiles(target,fs){ if(!assets||!S.canWrite||!S.sheet){ toast('Adding photos needs editor access'); return; } const story=target&&target.closest?target.closest('[data-drop="story"]'):null; const ok=fs.filter(f=>story?mediaOk(f):f.type.startsWith('image/')); if(!ok.length) return toast(story?'Only photos, videos or audio can be added to a story':'Only photos can be added here — drop videos onto a story'); if(story) addMedia(story.dataset.sid,ok); else addPhotos(S.sheet,ok); }
+const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+document.addEventListener('dragover',e=>{ if(!hasFiles(e)) return; e.preventDefault(); const sh=$('#sheet'); if(!S.sheet||!sh.contains(e.target)){ e.dataTransfer.dropEffect='none'; return; } const z=e.target.closest('.drop')||$('.drop[data-drop="photos"]',sh); $$('.drop.over').forEach(x=>{ if(x!==z) x.classList.remove('over'); }); if(z) z.classList.add('over'); });
+document.addEventListener('dragleave',e=>{ if(!e.relatedTarget||!$('#sheet').contains(e.relatedTarget)) $$('.drop.over').forEach(x=>x.classList.remove('over')); });
+document.addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); $$('.drop.over').forEach(x=>x.classList.remove('over')); if(!S.sheet||!$('#sheet').contains(e.target)) return toast('Open someone’s profile, then drop photos onto it'); takeFiles(e.target,[...e.dataTransfer.files]); });
+document.addEventListener('paste',e=>{ if(!S.sheet) return; const fs=[...(e.clipboardData?.files||[])]; if(!fs.length) return; e.preventDefault(); const a=document.activeElement; takeFiles(a&&$('#sheet').contains(a)?a:null,fs); });
+
+
+/* ---------- actions ---------- */
+async function act(a,el,e){
+  const id=S.sheet, p=P[id];
+  switch(a){
+  case 'close': return closeSheet();
+  case 'open': return openSheet(el.dataset.id);
+  case 'home': S.focus=egoId(); return renderMain();
+  case 'center': S.focus=el.dataset.id; if(S.view!=='tree') location.hash='#tree'; else renderMain(); if(innerWidth<1100) closeSheet(); else renderSheet(); return;
+  case 'toggleEdit': if(dict&&dictTarget) dict.stop().catch(()=>{}); S.edit=!S.edit; index(); kinAll(); renderMain(); return renderSheet();
+  case 'add': return openAdd(el.dataset.k,el.dataset.for);
+  case 'addLoose': return openAdd('loose',null);
+  case 'mclose': return closeModal();
+  case 'centerHL': if(S.hl&&P[S.hl]){ S.focus=S.hl; renderMain(); } return;
+  case 'tzoom': { const z=+el.dataset.z; if(z===0) return fitTree(); if(z===100) return setTZoom(1); return setTZoom(S.tzoom*(z>0?1.2:1/1.2)); }
+  case 'zoom': { const z=+el.dataset.z, sc=$('#ascroll'), L=S._L; if(z===0) return setAZoom(L?Math.min(1,sc.clientWidth/L.w,sc.clientHeight/L.h):1); if(z===100) return setAZoom(1); return setAZoom(S.zoom*(z>0?1.2:1/1.2)); }
+  case 'unlink': { const o=el.dataset.o, r=el.dataset.rel; if(r==='parent') rmU(p,'parents',o); if(r==='child') rmU(P[o],'parents',id); if(r==='spouse'){ rmU(p,'spouses',o); rmU(P[o],'spouses',id); } refresh(); return saveNow([id,o]); }
+  case 'upPhoto': return pickFiles('image/*',fs=>addPhotos(id,fs));
+  case 'setAv': p.avatar=el.dataset.mid; refresh(); return saveNow([id]);
+  case 'rmPhoto': return confirmBox('Delete this photo?','It will be removed for good.','Delete',async()=>{ const m=el.dataset.mid; p.photos=(p.photos||[]).filter(x=>x!==m); if(p.avatar===m) p.avatar=p.photos[0]||null; refresh(); await saveNow([id]); try{ await assets.delete(m); }catch{} });
+  case 'addStory': { const s={id:newId(),pid:id,title:'',when:'',text:'',tr:'',media:[],createdAt:Date.now()}; ST[s.id]=s; S.edit=true; renderSheet(); await saveNow([s.id],'stories'); const inp=$(`[data-sf="title"][data-sid="${s.id}"]`); inp?.focus(); inp?.scrollIntoView({block:'center'}); return; }
+  case 'delStory': return confirmBox('Delete this story?','Its text and attached media links will be removed.','Delete',async()=>{ const sid=el.dataset.sid; delete ST[sid]; gone.add(sid); renderSheet(); try{ await db?.collection('stories').doc(sid).delete(); }catch{ toast('Couldn’t delete'); } });
+  case 'upMedia': { const sid=el.dataset.sid; return pickFiles('image/*,video/*,audio/*',fs=>addMedia(sid,fs)); }
+  case 'rmMedia': { const s=ST[el.dataset.sid]; s.media=(s.media||[]).filter(m=>m.id!==el.dataset.mid); renderSheet(); return saveNow([s.id],'stories'); }
+  case 'tr': return translate(el.dataset.sid,el);
+  case 'find': return findPlace(id,el.dataset.f,el);
+  case 'pin': S.pick={pid:id,f:el.dataset.f}; S.back=S.view; if(innerWidth<1100) closeSheet(); location.hash='#map'; if(S.view==='map') renderMapSide(); return;
+  case 'pickCancel': { const pid=S.pick?.pid; S.pick=null; location.hash='#'+(S.back||'tree'); if(pid) openSheet(pid,true); return; }
+  case 'mic': return micClick(el);
+  case 'delPerson': return confirmBox(`Delete ${nm(p).a}?`,'This removes them, their links to family and their stories. Photos stay in storage.','Delete',()=>deletePerson(id));
+  case 'dlBook': return dlBook(el);
+  case 'dlJson': return dlJson();
+  case 'restore': return pickFiles('application/json,.json',fs=>restore(fs[0]));
+  }
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.card'); if((S.view==='everyone'&&e.target.closest('#ascroll'))||(S.view==='tree'&&e.target.closest('#tscroll'))){ const hid=c&&c.dataset.id?c.dataset.id:null; if(hid&&S.hl===hid){ openSheet(hid); return; } S.hl=hid; if(S.view==='tree'){ const t=$('#tree'); if(t) drawTreeLines(t); } else paintLineage(); if(hid) return; } if(c&&c.dataset.id){ const id=c.dataset.id; if(S.view==='tree'&&$('#main').contains(c)&&id!==S.focus){ S.focus=id; renderMain(); if(S.sheet&&innerWidth>=1100) openSheet(id); } else openSheet(id); return; }
+  const a=e.target.closest('[data-act]'); if(a&&!a.disabled){ e.preventDefault(); act(a.dataset.act,a,e); }
+});
+$('#scrim').addEventListener('click',closeSheet);
+$('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(!$('#modal').hidden) closeModal(); else if(S.sheet) closeSheet(); } });
+$('#ego').addEventListener('change',e=>{ META.ego=e.target.value; index(); kinAll(); renderMain(); if(S.sheet) renderSheet(); if(S.canWrite) saveMeta(); });
+$('#main').addEventListener('input',e=>{ const t=e.target;
+  if(t.id==='pq'){ S.q=t.value; renderPeople(); }
+  if(t.id==='famIn'){ META.family=t.value; $('#fam').textContent=t.value||'Family Register'; clearTimeout(timers.meta); timers.meta=setTimeout(saveMeta,700); }
+});
+$('#main').addEventListener('change',e=>{ const t=e.target;
+  if(t.id==='psort'){ S.sort=t.value; renderPeople(); }
+  if(t.id==='cOpt'){ S.contact=t.checked; renderBook(); } if(t.id==='sOpt'){ S.stories=t.checked; renderBook(); }
+  if(t.name==='mp'){ S.mapName=t.value; if(chart) chart.setOption(chartOpt(),true); }
+});
+$('#main').addEventListener('submit',async e=>{ if(e.target.id!=='startF') return; e.preventDefault(); const fd=new FormData(e.target); const np={zh:(fd.get('zh')||'').trim(),en:(fd.get('en')||'').trim(),gender:fd.get('g')||'',born:(fd.get('born')||'').trim()}; if(!np.zh&&!np.en) return toast('Add your Chinese or English name'); np.py=autoPy(np.zh); const b=blank(np); P[b.id]=b; META.me=b.id; META.ego=b.id; S.focus=b.id; refresh(); await saveNow([b.id]); saveMeta(); toast('You’re in. Now add your parents, siblings and children.'); });
+$('#sheet').addEventListener('input',e=>{ const t=e.target, id=S.sheet, p=P[id]; if(!p) return;
+  if(t.dataset.f){ const f=t.dataset.f, v=t.value;
+    if(f.includes('.')){ const [a,b]=f.split('.'); p[a]={...(p[a]||{}),[b]:v}; }
+    else if(f==='order') p.order=parseInt(v)>0?parseInt(v):null;
+    else p[f]=v;
+    if(f==='zh'&&!p.pyManual){ p.py=autoPy(v); const pi=$('[data-f="py"]',$('#sheet')); if(pi) pi.value=p.py; }
+    if(f==='py') p.pyManual=!!v.trim();
+    if(p.unknown&&(p.zh||p.en)) p.unknown=false;
+    touch(id); softRender(); }
+  if(t.dataset.sf){ const s=ST[t.dataset.sid]; if(s){ s[t.dataset.sf]=t.value; touch(s.id,'stories'); } }
+});
+
+async function deletePerson(id){ const w=[]; for(const o of Object.values(P)){ if(o.id===id) continue; const had=(o.parents||[]).includes(id)||(o.spouses||[]).includes(id); if(had){ rmU(o,'parents',id); rmU(o,'spouses',id); w.push(o.id); } } const sts=storiesOf(id); delete P[id]; gone.add(id); sts.forEach(s=>{ delete ST[s.id]; gone.add(s.id); }); if(META.me===id) META.me=''; if(META.ego===id) META.ego=''; if(S.focus===id) S.focus=null; closeSheet(); refresh(); toast('Deleted'); await saveNow(w); try{ await db?.collection('people').doc(id).delete(); for(const s of sts) await db?.collection('stories').doc(s.id).delete(); saveMeta(); }catch{ toast('Couldn’t finish deleting — check connection'); } }
+async function translate(sid,btn){ const s=ST[sid]; if(!s?.text?.trim()) return toast('Write or dictate the story first'); btn.disabled=true; btn.textContent='Translating…';
+  try{ const r=await sample(`Translate this family story told by a relative. If it is written in Chinese, translate it into warm, natural English and put pinyin in brackets after each Chinese personal or place name. If it is in English, translate it into Simplified Chinese. Keep the speaker's voice. Reply with only the translation.\n\n<story>\n${s.text}\n</story>`,{modelTier:'default'}); const s2=ST[sid]; if(!s2) return; s2.tr=String(r.text||'').trim(); touch(sid,'stories'); renderSheet(); }
+  catch(e){ toast(e?.code==='rate_limited'?'Too many requests — try again in a minute':'Translation unavailable right now'); btn.disabled=false; btn.textContent='Translate 翻译 (English ⇄ 中文)'; } }
+async function findPlace(id,f,btn){ const p=P[id], t=p?.[f]?.t?.trim(); if(!t) return toast('Type the place name first'); btn.disabled=true; btn.textContent='Finding…';
+  try{ const v=await sample.json(`You are a careful geocoder. Give the coordinates of this place (often a village, town, district or city in China; elsewhere if another country is named). Reply with only JSON: {"lat": number, "lng": number, "en": "English name with province and country", "zh": "Chinese name, or empty"}. If you cannot identify it, reply {"lat": null}.\nPlace: ${t}`,{modelTier:'quick'});
+    if(v&&typeof v.lat==='number'&&typeof v.lng==='number'&&Math.abs(v.lat)<=90&&Math.abs(v.lng)<=180){ const q=P[id]; if(!q) return; q[f]={...(q[f]||{}),t:q[f]?.t||t,lat:+v.lat.toFixed(5),lng:+v.lng.toFixed(5),en:String(v.en||'').slice(0,120),zh:String(v.zh||'').slice(0,60)}; touch(id); renderSheet(); toast('Found: '+(q[f].en||t)+' — use “Pin by hand” if it’s off'); }
+    else { toast('Couldn’t place that — add the province, or use Pin by hand',4500); btn.disabled=false; btn.textContent='Find on map'; } }
+  catch(e){ toast('Place lookup unavailable — use Pin by hand'); btn.disabled=false; btn.textContent='Find on map'; } }
+function micClick(btn){ const ta=btn.closest('.fieldwrap')?.querySelector('textarea'); if(!ta||!dict) return; if(dictTarget===ta){ dict.stop().catch(()=>{}); return; } const pr=dict.start(); dictTarget=ta; pr.catch(e=>{ dictTarget=null; if(e?.code==='not_granted'){ dict=null; $$('.mic').forEach(b=>b.remove()); toast('Microphone not allowed — use the keyboard’s dictation instead'); } else toast('Dictation didn’t start'); }); }
+async function restore(file){ let d; try{ d=JSON.parse(await file.text()); }catch{ return toast('That file isn’t a backup'); } if(d?.app!=='family-register'||!Array.isArray(d.people)) return toast('That file isn’t a family register backup');
+  confirmBox('Restore this backup?',`It has ${d.people.length} people, ${(d.stories||[]).length} stories and ${Object.keys(d.media||{}).length} media files. Matching people are overwritten; others are kept.`,'Restore',async()=>{ const okO=o=>o&&typeof o==='object'&&typeof o.id==='string'&&/^[\w\-.~:@+]{1,120}$/.test(o.id); let n=0; try{ for(const [id,url] of Object.entries(d.media||{})) if(/^data:/.test(url)) await localMedia.put(id,await (await fetch(url)).blob()); }catch{ return toast('Couldn’t store the media — nothing was restored',6000); } for(const o of d.people) if(okO(o)){ P[o.id]=o; n++; } for(const s of d.stories||[]) if(okO(s)) ST[s.id]=s; if(d.meta&&typeof d.meta==='object') META={...META,...d.meta}; refresh(); toast(`Restoring ${n} people…`,0); await saveNow(d.people.filter(okO).map(o=>o.id)); await saveNow((d.stories||[]).filter(okO).map(s=>s.id),'stories'); await saveMeta(); toast('Backup restored'); }); }
+
+/* ---------- routing ---------- */
+const VIEWS=['tree','everyone','people','map','book'];
+function route(){ const h=location.hash.slice(1); S.view=VIEWS.includes(h)?h:'tree'; S._acenter=false; renderMain(); window.scrollTo(0,0); }
+addEventListener('hashchange',route);
+
+/* ---------- boot ---------- */
+new ResizeObserver(()=>document.documentElement.style.setProperty('--top',$('.top').offsetHeight+'px')).observe($('.top'));
+S.view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'tree';
+index(); kinAll(); renderMain();
+loadScript('vendor/pinyin-pro.js').catch(()=>{});
+(async()=>{
+  const cl=window.claude; if(!cl||!cl.use){ status('Preview',true); const n=$('#note'); n.hidden=false; n.textContent='Storage isn’t available in this view, so changes here won’t be saved. Reload the page.'; return; }
+  const [d,u,a,di,sa,dw]=await Promise.all(['db','user','assets','dictation','sample','downloads'].map(k=>cl.use(k).catch(()=>null)));
+  db=d; assets=a; dict=di; sample=sa; dl=dw;
+  if(u){ try{ const w=await u.can('data.write'); if(w===false) S.canWrite=false; }catch{} }
+  if(dict){ dict.onFinal(({text})=>{ if(dictTarget&&text){ dictTarget.value=(dictTarget.value?dictTarget.value.replace(/\s+$/,'')+' ':'')+text; dictTarget.dispatchEvent(new Event('input',{bubbles:true})); } }); dict.onState(({state})=>{ $$('.mic').forEach(b=>b.classList.toggle('on',state==='listening'&&b.closest('.fieldwrap')?.querySelector('textarea')===dictTarget)); if(state==='idle') dictTarget=null; }); }
+  if(!db){ status('Offline',true); const n=$('#note'); n.hidden=false; n.textContent='This iPad’s storage couldn’t be opened. Changes made now won’t be kept.'; renderMain(); return; }
+  status('Loading…');
+  const lt=setTimeout(()=>{ status('Can’t reach data',true); const n=$('#note'); n.hidden=false; n.textContent='Can’t reach the saved family register yet. If you’re in China, check that your VPN is connected — this page will update on its own once it connects.'; },10000);
+  const got={p:false,s:false,m:false}; const ready=()=>{ if(got.p&&got.s&&got.m){ clearTimeout(lt); $('#note').hidden=true; if(!/Saving|Not saved/.test($('#status').textContent)) status('Saved'); } };
+  const err=e=>{ clearTimeout(lt); status('Data error',true); const n=$('#note'); n.hidden=false; n.textContent=e?.code==='revoked'?'Access to this register changed.':'The family register stopped updating. Reload the page to reconnect.'; };
+  db.doc('meta/settings').onSnapshot(s=>{ if(!s.metadata.fromCache) got.m=true; if(s.exists){ const v=s.data(); META={...v}; } index(); kinAll(); if(!$('#famIn')||document.activeElement!==$('#famIn')) renderMain(); ready(); },err);
+  db.collection('people').onSnapshot(snap=>{ if(!snap.metadata.fromCache) got.p=true; const seen=new Set(); for(const doc of snap.docs){ const id=doc.id; seen.add(id); if(gone.has(id)||pend.has('people'+id)) continue; P[id]={...doc.data(),id}; } for(const id of Object.keys(P)) if(!seen.has(id)&&!pend.has('people'+id)&&got.p) delete P[id];
+    index(); kinAll(); const typing=$('#main').contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName); if(!typing) { if(S.view==='map') renderMapSide(); else renderMain(); } else renderEgo(); if(S.sheet&&!S.edit) renderSheet(); if(S.sheet&&!P[S.sheet]) closeSheet(); ready(); },err);
+  db.collection('stories').onSnapshot(snap=>{ if(!snap.metadata.fromCache) got.s=true; const seen=new Set(); for(const doc of snap.docs){ const id=doc.id; seen.add(id); if(gone.has(id)||pend.has('stories'+id)) continue; ST[id]={...doc.data(),id}; } for(const id of Object.keys(ST)) if(!seen.has(id)&&!pend.has('stories'+id)&&got.s) delete ST[id]; if(S.sheet&&!S.edit) renderSheet(); if(S.view==='book'||S.view==='people') renderMain(); ready(); },err);
+})();
+}
+</script>
+</body>
+</html>
